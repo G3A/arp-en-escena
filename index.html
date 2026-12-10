@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Role play ARP: negocio y arquitectura</title>
+<meta name="claude:search" content="Dos role plays interactivos en forma de guion de teatro sobre una arquitectura de reglas declarativas en YAML, más un artículo de blog en homenaje a su autor que explica por qué tiene sentido su diseño y cuenta, paso a paso, una semana de trabajo con un requisito de negocio. Un selector arriba cambia entre las piezas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an explainer shown to colleagues, clear and a little theatrical
+   IDEA a play script: cast on stage, scenes, lines and stage directions, the system as a terminal
+   PICTURE the stage band: the whole cast in a row, the ones in the scene lit, scene rail beneath
+   COLOUR Moviliza navy stage, white page, cyan for "lit", brick for failures, green for success
+   TYPE Space Grotesk titles, Courier Prime for spoken lines, Inter for the rest
+   LAYOUT stage band full width; scene card below in one column with the system reply beside on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#10233a,#e6eef7);--soft:light-dark(#4a5d72,#a9bccf);--line:light-dark(#d6e2ee,#24384d);--panel:light-dark(#f3f7fb,#122236);--stage:#083F75;--lit:#23A2D9;--ok:light-dark(#0f6b3a,#5fd39a);--bad:light-dark(#9a3412,#ff9a6b);--acc:light-dark(#1061B0,#7cc0f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.stage{background:var(--stage);color:#fff}
+h1{font:600 clamp(30px,4.4vw,48px)/1.05 'Space Grotesk',sans-serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.req{font:italic 18px/1.5 'Courier Prime',monospace;color:#d8e9f7;max-width:820px;margin:0}
+.req b{color:#fff;font-style:normal}
+.cast{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.actor{width:clamp(76px,11vw,132px);background:none;border:0;color:#9fb6cc;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 2px;border-radius:12px;min-height:44px}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.sw button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #4f7fae;background:transparent;color:#d8e9f7;font:600 15px Inter,sans-serif;cursor:pointer}
+.sw button[aria-pressed=true]{background:#fff;color:var(--stage);border-color:#fff}
+.sw button:focus-visible{outline:3px solid var(--lit);outline-offset:2px}
+.dgw{overflow-x:auto;margin:0 0 26px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.dgw svg{display:block;width:100%;min-width:760px;height:auto}
+.edge{stroke:var(--soft);stroke-width:1.7;fill:none}.edge.d{stroke-dasharray:6 5}.ahp{fill:var(--soft)}
+.el{font:12.5px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.bnd{fill:none;stroke:var(--soft);stroke-dasharray:4 4}.bl{font:600 13px Inter,sans-serif;fill:var(--soft)}
+.nk{font:12px Inter,sans-serif;opacity:.85}.nt{font:700 15px Inter,sans-serif}.ns{font:12.5px Inter,sans-serif}
+.bwrap{overflow-x:auto;margin:0 0 24px}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;min-width:760px}
+.colb{border:1px solid var(--line);border-radius:10px;padding:8px;min-height:104px;background:var(--panel)}
+.colb h4{margin:0 0 8px;font:600 13px Inter,sans-serif;color:var(--soft)}
+.colb.past h4{color:var(--ink)}.colb.past h4::after{content:' ✓';color:var(--ok)}
+.colb.now{border-color:var(--acc);background:var(--bg)}.colb.now h4{color:var(--acc)}
+.card{border:2px solid var(--acc);border-radius:8px;padding:8px;font-size:13px;line-height:1.35;background:var(--bg);display:flex;flex-direction:column;gap:2px}
+.card.bad{border-color:var(--bad)}.card.bad small{color:var(--bad)}.card.ok{border-color:var(--ok)}.card.ok small{color:var(--ok)}
+.card small{font-size:12.5px;color:var(--soft)}
+.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:6px}
+.hand div{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;font-size:14.5px}
+.hand small{display:block;font-size:13px;font-weight:600;color:var(--acc);margin-bottom:2px}
+@media(max-width:600px){.hand{grid-template-columns:minmax(0,1fr)}}
+.win{margin:0 0 20px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.wbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.wbar span:last-child{color:var(--soft);overflow-wrap:anywhere}.dots{display:flex;gap:5px}.dots i{width:10px;height:10px;border-radius:50%;background:#c4cfda}
+.wtab{display:flex;align-items:baseline;gap:12px;padding:0 12px;background:#132539;color:#9fb3c8;font-size:12.5px;flex-wrap:wrap}
+.wtab .on{background:#0f1d2c;color:#fff;padding:7px 12px;border-top:2px solid var(--lit)}.wtab small{color:#7f95ab;overflow-wrap:anywhere}
+.code{background:#0f1d2c;color:#dbe7f3;font:13px/1.6 'JetBrains Mono',monospace;overflow-x:auto;padding:6px 0}
+.cl{display:grid;grid-template-columns:46px 16px max-content;white-space:pre}.cl .n{color:#6f8399;text-align:right;padding-right:8px;user-select:none}.cl .m{color:#8fa6bd}
+.cl.add{background:rgba(46,160,67,.22)}.cl.add .m{color:#5fd39a}.cl.del{background:rgba(248,81,73,.2)}.cl.del .m{color:#ff8a80}.cl.del .t{text-decoration:line-through;text-decoration-color:rgba(255,138,128,.6)}
+.wst{display:flex;gap:16px;flex-wrap:wrap;background:#1061B0;color:#fff;font-size:12.5px;padding:4px 12px}
+.termw{margin:0;border-radius:0}
+.wi{padding:14px 16px;font-size:14.5px}.wi p{margin:0 0 8px}.wt{font-weight:600;font-size:15px}
+.wf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}.wf dt{font-size:12.5px;color:var(--soft)}.wf dd{margin:0;font-weight:600}
+.ac{margin:0;padding-left:20px}.ac li{list-style:'☐  '}
+.nr{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line)}.nr b{font-size:13.5px;color:var(--acc)}
+.wscroll{overflow-x:auto}.grid{border-collapse:collapse;width:100%;font-size:14px}.grid th,.grid td{text-align:left;padding:7px 12px;border-top:1px solid var(--line)}.grid th{background:var(--panel);font-weight:600}
+.mt{font:600 12px 'JetBrains Mono',monospace;color:#b45309}.s2{color:var(--ok);font-weight:600}.s4{color:var(--bad);font-weight:600}
+.cm{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}.cm p{margin:6px 0 0}.rp{color:var(--soft)}
+.fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}.fm span{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--soft)}.fm i{font-style:normal;color:var(--ink);font-size:15px}
+.fa{display:flex;gap:8px;margin:6px 0 10px}.fbtn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600}.fbtn.danger{border-color:var(--bad);color:var(--bad);outline:2px dashed var(--bad);outline-offset:3px}
+.bugn{color:var(--bad);font-weight:600}
+.dec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.dec>div{border:1px solid var(--line);border-radius:12px;padding:14px 16px}.dec h4{margin:0 0 8px;font:600 14px Inter,sans-serif}.dec ul{margin:0;padding-left:18px;font-size:14.5px}.dec li{margin-bottom:6px}
+.dec .ex h4{color:var(--acc)}.dec .im h4{color:var(--soft)}.dec .im{border-style:dashed}.dec .op{border-color:#d6a35b}.dec .op h4{color:light-dark(#8a5a00,#f0c27b)}
+@media(max-width:760px){.dec{grid-template-columns:minmax(0,1fr)}.nr{grid-template-columns:minmax(0,1fr);gap:2px}}
+.golink{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--acc)}
+.adr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin-top:26px}
+.adr article{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.adr h4{margin:0 0 10px;font:600 16px/1.3 'Space Grotesk',sans-serif;display:flex;gap:10px;align-items:flex-start}
+.adr h4 span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--stage);color:#fff;display:grid;place-items:center;font-size:14px}
+.adr dl{margin:0;font-size:14.5px}.adr dt{font-weight:600;color:var(--acc);margin-top:8px}.adr dd{margin:2px 0 0}
+.adr dt:nth-of-type(4){color:var(--bad)}
+.post{max-width:720px;margin:0 auto;font:19px/1.7 'Source Serif 4',Georgia,serif}
+.post p{margin:0 0 1.1em}.post h2{font:600 clamp(24px,3vw,30px)/1.15 'Space Grotesk',sans-serif;letter-spacing:-.01em;margin:1.8em 0 .6em}
+.post h3{font:600 17px/1.3 Inter,sans-serif;margin:0 0 6px}
+.post code{font-size:.85em}.post pre{font-size:13.5px;margin:0 0 1.2em}
+.fic{border:1px dashed var(--bad);border-radius:12px;padding:12px 16px;font:14.5px/1.5 Inter,sans-serif;margin-bottom:28px;color:var(--ink)}
+.kicker{font:600 14px Inter,sans-serif;color:var(--acc);margin:0 0 10px}
+.ph{font:700 clamp(34px,5.4vw,52px)/1.05 'Space Grotesk',sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.dek{font-size:21px;line-height:1.5;color:var(--soft)}
+.byline{display:flex;gap:12px;align-items:center;font:15px/1.4 Inter,sans-serif;padding:14px 0 22px;border-bottom:1px solid var(--line);margin-bottom:28px}.byline span{color:var(--soft)}
+.ava{width:44px;height:44px;border-radius:50%;background:var(--stage);color:#fff;display:grid;place-items:center;font:700 18px 'Space Grotesk',sans-serif}
+.lead{font-size:23px;line-height:1.45}
+.post blockquote{margin:1.4em 0;padding:0;font:600 clamp(24px,3.4vw,32px)/1.25 'Space Grotesk',sans-serif;color:var(--acc);text-wrap:balance}
+.post blockquote::before{content:'“';display:block;font-size:56px;line-height:.6;color:var(--lit)}
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:0 0 1.4em}
+.alts div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}.alts p{font:15px/1.55 Inter,sans-serif;margin:0}
+.layers{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.2em;font:600 15px Inter,sans-serif}
+.layers span{flex:1 1 120px;background:var(--stage);color:#fff;border-radius:10px;padding:10px 12px}.layers small{display:block;font-weight:400;font-size:13px;opacity:.9}
+.layers .obs{background:#8C8496}
+.post ul{padding-left:22px;margin:0 0 1.2em}.post li{margin-bottom:.4em}
+.links a{color:var(--acc);font-weight:600}
+.end{font:italic 21px/1.5 'Source Serif 4',Georgia,serif;border-top:1px solid var(--line);padding-top:18px;margin-top:28px}
+.pill.rk{background:var(--bg)}.rk-dat{border-color:var(--acc);color:var(--acc)}.rk-acc{border-color:#138D90;color:light-dark(#0e6f72,#5fd3d6)}.rk-log{border-style:dashed;border-color:var(--bad);color:var(--bad)}.rk-pre{color:var(--soft)}
+.ff{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:8px 0}
+.ff div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.ff span{font-size:13px;color:var(--soft)}.ff b{font-weight:600}.ff small{font-size:12.5px;color:var(--acc)}
+.danger0{border-color:var(--bad);color:var(--bad)}
+.pill.cd{background:#10233a;color:#dff1fb;border-color:#10233a}
+.legend2{font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dayh{font:600 clamp(22px,2.6vw,28px)/1.15 'Space Grotesk',sans-serif;margin:40px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--stage)}
+.tl{list-style:none;margin:0;padding:0}
+.tl>li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--line)}
+.tl>li:first-child{border-top:0}
+.tl time{font:600 20px/1.2 'Space Grotesk',sans-serif;color:var(--acc);white-space:nowrap}
+.tl h4{margin:0 0 6px;font:600 19px/1.3 Inter,sans-serif}
+.tl p{margin:0 0 8px;font-size:16.5px;line-height:1.6}
+.tl .mt{font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.open{padding-left:20px;font-size:16px;line-height:1.6}
+@media(max-width:600px){.tl>li{grid-template-columns:minmax(0,1fr);gap:4px}.tl time{font-size:17px}}
+.tribute{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:8px 0 14px;background:var(--panel);font-family:Inter,sans-serif}
+.ava-lg{width:64px;height:64px;font-size:22px;flex:none}
+.tribute p{margin:0 0 6px}.tn{font:700 20px/1.2 'Space Grotesk',sans-serif}.tb{font-size:15px;line-height:1.5;color:var(--soft)}
+.tl2{display:flex;flex-wrap:wrap;gap:8px 16px}.tl2 a,.thanks a{color:var(--acc);font-weight:600}
+.tl2 a{display:inline-flex;align-items:center;min-height:44px}
+.thanks{font:16px/1.6 Inter,sans-serif;color:var(--soft)}
+.fl{margin:0;display:grid;gap:10px}.fl dt{font-weight:600;font-size:14px}.fl dt code{font-size:12.5px;overflow-wrap:anywhere}.fl dd{margin:0;font-size:14px;color:var(--soft)}
+.actor:focus-visible,.btn:focus-visible,.dot:focus-visible,.tab:focus-visible{outline:3px solid var(--lit);outline-offset:2px}
+.av{width:clamp(44px,6vw,64px);aspect-ratio:1;border-radius:50%;border:2px solid #2c5d8c;display:grid;place-items:center;font:700 clamp(14px,1.6vw,18px) 'Space Grotesk',sans-serif;background:#0d4c88;transition:transform .25s,background .25s}
+.actor.on{color:#fff}
+.actor.on .av{background:var(--lit);border-color:#fff;transform:translateY(-4px);box-shadow:0 10px 0 -6px rgba(0,0,0,.35)}
+.actor span:last-child{font-size:13px;text-align:center;line-height:1.25}
+.rail{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap;align-items:center}
+.dot{min-width:44px;height:44px;border-radius:10px;border:1px solid #2c5d8c;background:#0d4c88;color:#cfe2f3;font:600 14px Inter,sans-serif;cursor:pointer}
+.dot.cur{background:#fff;color:var(--stage);border-color:#fff}
+.dot.c-B{box-shadow:inset 0 -4px 0 #85BBF0}.dot.c-C{box-shadow:inset 0 -4px 0 #f0a37c}
+.legend{font-size:13px;color:#b9cde0;margin-left:8px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.tab{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-bottom:6px}
+.pill{border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.pill.trip{background:color-mix(in srgb,var(--bad) 14%,var(--bg));border-color:var(--bad);color:var(--bad)}
+.pill.sup{border-style:dashed}
+h2{font:600 clamp(24px,3vw,32px)/1.1 'Space Grotesk',sans-serif;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+.scene{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+.line{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.line:first-child{border-top:0;padding-top:0}
+.mini{width:52px;height:52px;border-radius:50%;background:var(--stage);color:#fff;display:grid;place-items:center;font:700 16px 'Space Grotesk',sans-serif}
+.who{font:700 14px Inter,sans-serif;letter-spacing:.02em;color:var(--acc)}
+.say{font:18px/1.5 'Courier Prime',monospace;margin:4px 0 8px}
+.do{font-size:15px;color:var(--soft);margin:0}
+.do b{color:var(--ink)}
+pre{margin:10px 0 0;padding:12px 14px;border-radius:10px;background:#10233a;color:#dff1fb;font:13.5px/1.5 'JetBrains Mono',monospace;overflow-x:auto;white-space:pre}
+.sys{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:18px;position:sticky;top:16px}
+.sys h3{margin:0 0 8px;font:600 15px Inter,sans-serif;display:flex;gap:8px;align-items:center}
+.st{width:12px;height:12px;border-radius:50%;flex:none}
+.sys.ok .st{background:var(--ok)}.sys.bad .st{background:var(--bad)}.sys.neu .st{background:var(--soft)}
+.sys.bad{border-color:var(--bad)}
+.lesson{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:15px}
+.lesson b{color:var(--acc)}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.rolehead{display:flex;gap:16px;align-items:center;margin-bottom:8px}
+.rolehead p{margin:0;color:var(--soft)}
+.rl{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:160px minmax(0,1fr);gap:18px}
+.rl a{color:var(--acc);font-weight:600;font-size:14px}
+.note{font-size:13px;color:var(--soft);margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:860px){.scene{grid-template-columns:minmax(0,1fr)}.sys{position:static}.cast{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.rl{grid-template-columns:minmax(0,1fr);gap:6px}.say{font-size:17px}.line{grid-template-columns:40px minmax(0,1fr)}.mini{width:40px;height:40px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.av{transition:none}}
+</style>
+</head>
+<body>
+<header class="stage band">
+<div class="wrap">
+<div class="sw" role="group" aria-label="Elegir obra">
+<button data-p="negocio" aria-pressed="true">Obra 1 · Un requisito de negocio (front + back)</button>
+<button data-p="arquitectura" aria-pressed="false">Obra 2 · La arquitectura en C4</button>
+<button data-p="blog" aria-pressed="false">Blog · Homenaje al autor</button>
+</div>
+<h1 id="ttl">Role play: un requisito de negocio de punta a punta</h1>
+<p class="req" id="req"></p>
+<div class="cast" id="cast" aria-label="Elenco"></div>
+<div class="rail" id="rail" aria-label="Escenas"></div>
+</div>
+</header>
+<main class="band">
+<div class="wrap">
+<div class="tabs" role="tablist" id="tabs">
+<button class="tab" role="tab" id="t-obra" aria-selected="true">Escena por escena</button>
+<button class="tab" role="tab" id="t-rol" aria-selected="false">Qué hace cada rol</button>
+</div>
+<section id="obra"></section>
+<section id="porrol" hidden></section>
+<article id="blog" class="post" hidden>
+<aside class="fic"><b>Homenaje.</b> Este texto lo escribe un lector de su código, no Rafael San José Tovar. Las razones que aquí se le atribuyen son una lectura de su código y de su documentación, no palabras suyas. Los datos técnicos están verificados en los repositorios, y la semana de trabajo que se cuenta es un caso ilustrativo.</aside>
+<p class="kicker">Homenaje · Arquitectura · Reglas de negocio · Angular · PHP · Java</p>
+<h1 class="ph">Una regla, tres lugares, tres verdades</h1>
+<p class="dek">Un homenaje a Rafael San José Tovar y a ARP: por qué tiene sentido dejar de escribir la misma validación en la base de datos, en el backend y en el frontend, y qué cambia cuando una regla tiene un solo dueño.</p>
+<div class="tribute"><span class="ava ava-lg" aria-hidden="true">RS</span><div>
+<p class="tn">Rafael San José Tovar</p>
+<p class="tb">Autor de ARP, arp-php, arp-java y angular-ui-runtime. Desarrollador en Sevilla (España), con Alxarafe. En su perfil de GitHub se presenta así: <i>«Programming computers since 1982... My life was forged at @alxarafe.»</i></p>
+<p class="tl2"><a href="https://www.linkedin.com/in/rsanjose/">LinkedIn · rsanjose</a> <a href="https://github.com/rsanjoseo">GitHub · rsanjoseo</a> <a href="https://www.alxarafe.es">alxarafe.es</a></p>
+</div></div>
+<div class="byline"><span class="ava" aria-hidden="true">L</span><div><b>Escrito por un lector de su código</b><br><small>Lectura de unos 31 minutos</small></div></div>
+
+<p class="lead">Es una historia conocida, y empieza con un campo llamado <code>name</code>.</p>
+<p>En la base de datos era <code>VARCHAR(100)</code>. En el backend, una validación decía «máximo 100». En el formulario de Angular, otra decía lo mismo. Tres lugares, una regla. Hasta que alguien la cambió en uno solo.</p>
+<p>Si has trabajado en sistemas empresariales, conoces el final. El formulario acepta 150 caracteres, el backend también, y la base de datos lo rechaza con un error que nadie sabe traducir para el usuario. O peor: la base lo trunca en silencio.</p>
+<p>Ese no es un problema de disciplina. <b>Es un problema de diseño: la regla no tiene un dueño.</b></p>
+
+<h2>El bug que no se ve</h2>
+<p>El caso del nombre es fácil de encontrar. El que de verdad duele es otro.</p>
+<pre>// en el servidor (Java, PHP): exacto
+9007199254740993
+
+// en el navegador, después de JSON.parse
+9007199254740992</pre>
+<p>Un entero de 64 bits que el servidor valida bien llega al navegador redondeado, porque el <code>number</code> de JavaScript no da para tanto. Lo mismo pasa con los decimales: <code>0.1 + 0.2</code> no es <code>0.3</code>. Tu validación «en el front» y la del «back» pueden decir cosas distintas <b>con el mismo valor</b>. Y ninguna de las dos te avisa.</p>
+<p>Esa es la tesis que se lee en todo ARP: no hacía falta otra biblioteca de validación. Hacía falta que <b>la misma regla diera el mismo resultado en todas partes</b>.</p>
+
+<h2>Lo que existía, y por qué no alcanzaba</h2>
+<p>ARP no parte de cero por gusto. Las alternativas obvias existen y son buenas; leyendo su código y su documentación se entiende por qué no resolvían este problema:</p>
+<div class="alts">
+<div><h3>Validaciones en el código</h3><p>Bean Validation, las reglas de Laravel, los Validators de Angular. Funcionan bien, pero hay una por lenguaje. Tres lenguajes, tres copias, tres oportunidades de divergir.</p></div>
+<div><h3>Reglas en la base de datos</h3><p>CHECK, triggers, seguridad por fila. Hay una sola fuente, pero queda atada a un motor. El frontend no puede leerlas y el error aparece al final del camino. Y ARP tenía que funcionar sobre MariaDB, MySQL, PostgreSQL y SQL Server.</p></div>
+<div><h3>APIs automáticas desde el esquema</h3><p>Herramientas como PostgREST o Hasura son rapidísimas. Pero el esquema lo dicta todo, y la plataforma se vuelve el runtime. En ARP, la base es un dato observado, no la autoridad.</p></div>
+<div><h3>JSON Schema</h3><p>Es excelente para la forma de un documento. Pero no sabe cuánto cabe en tu columna, qué está publicado ni quién puede escribir qué. Y en la práctica, cada validador trata distinto los números grandes.</p></div>
+<div><h3>Plataformas low-code</h3><p>Resuelven la pantalla, pero las reglas terminan en un repositorio propietario. Revisarlas en un pull request, versionarlas o llevárselas a otro lado se vuelve difícil.</p></div>
+<div><h3>Motores de reglas (BRMS)</h3><p>Drools y compañía son para decisiones y procesos. No están hechos para que «este campo acepta 12 caracteres» signifique exactamente lo mismo en PHP, en Java y en el navegador.</p></div>
+</div>
+
+<h2>Lo que construyó</h2>
+<p>ARP saca las <b>reglas de datos</b> del código y de la base de datos y las pone en archivos YAML versionados. Un motor genérico las compila y las aplica igual en todas partes. Son capas, y cada una solo puede <b>restringir</b> a la anterior:</p>
+<div class="layers">
+<span>Diccionario<small>tipos reutilizables</small></span>
+<span>Lógico<small>la entidad y sus reglas</small></span>
+<span class="obs">Físico<small>se observa de la BD</small></span>
+<span>Proyección<small>qué campos y operaciones</small></span>
+<span>Publicación<small>qué sale por la API</small></span>
+</div>
+<pre># metadata/modules/demo/logical/items.yaml
+apiVersion: arp.logical/v1
+id: demo.items
+fields:
+  code:
+    dictionary: demo.itemCode   # hereda tipo y límites
+  rating:
+    constraints:
+      minimum: '0'              # sí, entre comillas
+      maximum: '10'</pre>
+<p>Agregar un recurso nuevo a la API no requiere programar un controlador, un endpoint ni una pantalla: lo que lo define se declara en YAML. Pero no es <i>solo</i> YAML. El recurso también necesita su tabla, que crea el DBA porque el motor no hace DDL. Necesita su entrada en el registro de recursos del servidor, que dice qué conexión, qué tabla, qué operaciones y qué campos se permiten. Y necesita su política de acceso. El segundo recurso de la demo entró con dos YAML, una línea de publicación, su script de datos y su entrada en ese registro, sin un solo controlador. Esa primera vez hizo falta, además, una pequeña corrección del propio motor para aceptar el límite de largo sin diccionario.</p>
+
+<h2>Las decisiones que parecen raras</h2>
+<p>Cada una se puede cuestionar, y vale la pena entenderlas. Todas protegen lo mismo: <b>la misma regla, el mismo resultado, y ningún error en silencio.</b></p>
+<p><b>Los números van entre comillas.</b> Por el bug de arriba. Un número que nunca pasa por float no se puede redondear.</p>
+<p><b>Los esquemas son cerrados.</b> En un esquema abierto, <code>maximumLenght</code>, mal escrito, se ignora y tu regla desaparece. Aquí es un error al cargar.</p>
+<blockquote>Un catálogo a medias es peor que uno viejo.</blockquote>
+<p><b>Todo o nada.</b> Si un solo YAML es inválido, no se publica nada y sigue corriendo la versión anterior. Si el YAML promete 150 caracteres y la columna tiene 100, el motor se niega a publicar esa promesa.</p>
+<blockquote>Publicar no es autorizar.</blockquote>
+<p><b>Los permisos no van en el YAML.</b> El YAML lo edita un analista. Si concediera permisos, editar metadatos sería una escalada de privilegios. La política vive en código del servidor, con el contexto del usuario, y el motor la cruza con lo declarado, lo publicado y lo que la base de datos realmente puede hacer.</p>
+<p><b>El frontend no decide nada.</b> La interfaz, una biblioteca Angular aparte, refleja lo que el servidor permite. Esconder un botón nunca fue seguridad.</p>
+
+<h2>El contrato manda, no el código</h2>
+<p>Lo que más admiro del proyecto: hay un contrato neutral, con casos de prueba que dicen qué debe pasar y qué debe rechazarse. PHP y Java lo implementan por separado y cada uno se prueba contra esos casos, fijados por un hash de commit.</p>
+<blockquote>Si una implementación es la referencia, sus bugs se vuelven la norma.</blockquote>
+<p>Por eso la salida de PHP nunca es el «resultado esperado» de Java. Cuando una implementación descubre un hueco, no se arregla en silencio: se propone al contrato.</p>
+
+<h2>Una semana con ARP, paso a paso</h2>
+<p>La teoría convence poco. Así que imaginé cómo se viviría una semana con ARP en un equipo que lo adopta, con un requisito que a propósito <b>no es de datos</b>. El caso es un ejemplo, pero cada pieza del motor que aparece existe en los repositorios.</p>
+
+<h3 class="dayh">Lunes · entender antes de escribir</h3>
+<ol class="tl">
+<li><time>9:00</time><div><h4>El pedido</h4>
+<p>Una auditoría de comisiones descubre que un vendedor pasó 14 clientes de la zona SUR a la suya y cobró la comisión. Gerencia comercial pide cuatro cosas: cada vendedor ve solo los clientes de su zona, solo crea y edita en su zona, nunca le cambia la zona a un cliente, y eliminar queda solo para supervisores. La tarjeta se llama VEN-230.</p></div></li>
+<li><time>11:00</time><div><h4>Clasificar cada regla antes de repartir tareas</h4>
+<p>Este es el paso que más tiempo ahorra. Una regla debe tener un solo dueño, y el tipo de regla decide cuál:</p>
+<ul>
+<li><b>Regla de datos</b>, si se decide mirando un solo valor de un campo. Va en el YAML.</li>
+<li><b>Política de acceso</b>, si trata de quién puede ver o tocar qué. Va en código del servidor.</li>
+<li><b>Lógica de negocio</b>, si es todo lo demás: relaciones entre campos, cálculos, estados. Va en código propio.</li>
+</ul>
+<p>La sorpresa: <b>ninguno de los cuatro criterios es una regla de datos</b>. Los cuatro son política de acceso. La única regla de datos es técnica: la zona tiene a lo sumo 20 caracteres. Así que ARP no va a «ejecutar» este requisito. Nos va a dar el lugar exacto donde escribirlo.</p>
+<p>La política necesita saber quién es el usuario, y eso no lo resolvemos solos. Ese mismo lunes le pedimos al equipo de seguridad que el proveedor de identidad incluyera <code>role</code> y <code>zone</code> en el token de cada usuario, también para los supervisores. Y que creara usuarios de prueba: un vendedor NORTE, uno SUR, un supervisor y un vendedor <i>sin</i> zona. Dejamos escrito además quién aprueba qué. La analista escribe los YAML y Backend los revisa. Los cambios en <code>publications.yaml</code> los aprueba también arquitectura, porque deciden qué sale por la API.</p></div></li>
+<li><time>15:00</time><div><h4>La columna, con su red de seguridad</h4>
+<p>El DBA agrega la zona a la tabla de clientes y la llena desde el maestro de vendedores. Nueve clientes no tienen zona: no se les inventa una, quedan en <code>SIN_ASIGNAR</code>. También crea una tabla de zonas y una llave foránea. La base garantiza que la zona exista; el YAML garantiza su largo. Cada uno cuida lo suyo.</p>
+<pre>ALTER TABLE customers ADD zone VARCHAR(20) NOT NULL DEFAULT 'SIN_ASIGNAR';
+UPDATE customers c JOIN crm_zonas z ON z.customer_id = c.id SET c.zone = z.zone;
+-- zones(code) ya contiene NORTE, SUR, CENTRO y SIN_ASIGNAR
+ALTER TABLE customers ADD FOREIGN KEY (zone) REFERENCES zones (code);</pre>
+<p>Dos detalles que conviene saber. ARP no se entera de un cambio de esquema por sí solo: después del ALTER, reiniciamos el host de integración para que volviera a observar la tabla. Y mientras la columna existe en la base pero todavía no en la proyección, el motor le quita DELETE a todos, porque la pantalla ya no mostraría la fila completa. Es esperable y dura horas. Por eso el YAML entra ese mismo día.</p></div></li>
+<li><time>16:30</time><div><h4>El YAML, con sus etiquetas</h4>
+<p>La analista agrega <code>zone</code> al lógico y a la proyección, con su límite y su etiqueta. Las etiquetas también son metadatos: sin ellas, la pantalla diría <code>zone</code> en vez de Zona.</p>
+<pre># customers.yaml
+fields:
+  name: { label: Nombre, constraints: { maximumLength: 100 } }
+  zone: { label: Zona,   constraints: { maximumLength: 20 } }
+# customers-public.yaml
+fields: [id, name, zone]</pre>
+<p>La analista la quería como ENUM, pero hoy el perfil de escritura solo escribe INTEGER, STRING y TEXT. La decisión: STRING en el YAML y la llave foránea en la base. La lista de zonas válidas queda protegida igual, y cuando el motor soporte ENUM en escritura, cambia una línea.</p></div></li>
+<li><time>17:30</time><div><h4>Gestar el YAML contra la base real</h4>
+<p>Aquí Backend preguntó lo que todos preguntan: «¿el YAML es la política?». No. <b>El YAML dibuja el techo para todos; la política decide, debajo de ese techo, qué puede cada usuario.</b> Por eso la proyección declara las cinco operaciones aunque el vendedor tendrá cuatro: el recorte por rol no es asunto del YAML.</p>
+<p>El YAML tampoco se escribe en el aire. Se parte de lo que el motor observó de la tabla, y se corre <code>load()</code> en local en cada cambio. Ese día nos frenó cuatro veces, cada una con un código exacto: <code>CDS_READ_UNKNOWN_FIELD</code> por escribir «zona», <code>CDS_READ_DOMAIN_NOT_REPRESENTABLE</code> por pedir 30 caracteres sobre una columna de 20, <code>CDS_READ_SCHEMA_INVALID</code> por una clave mal escrita, y <code>CDS_READ_FIELD_NOT_EXPOSED</code> por un campo que el modelo no tenía. Al quinto intento cargó. Guardamos también el físico observado en el repositorio: así, un cambio de esquema aparece en el PR en vez de en producción.</p></div></li>
+</ol>
+
+<h3 class="dayh">Martes · construir</h3>
+<ol class="tl">
+<li><time>9:00</time><div><h4>La política, en diez líneas</h4>
+<p>Toda la regla de negocio cabe en la función de autorización que tu aplicación le entrega al motor. Recibe destino, operación y contexto, y devuelve qué se permite, qué campos se escriben y un filtro por fila:</p>
+<pre>'allowed' => in_array($op, $permission['operations'], true)
+    && ($op !== 'DELETE' || $supervisor),
+'writableFields' => ($op === 'UPDATE' && !$supervisor)
+    ? array_values(array_diff($permission['writableFields'], ['zone']))
+    : $permission['writableFields'],
+'equalities' => $supervisor ? new stdClass() : (object)['zone' => $zone],</pre>
+<p>Ese filtro lo aplica el motor antes de paginar y otra vez en cada escritura: un vendedor no puede leer ni tocar una fila de otra zona aunque arme la petición a mano. Y si el token no trae zona, se niega todo. Preferimos un vendedor bloqueado a uno que ve todas las zonas.</p></div></li>
+<li><time>11:30</time><div><h4>Saber quién es el usuario</h4>
+<p>La demo de ARP usa una identidad fija, así que la autenticación la pone tu plataforma. Escribimos <code>verifiedClaims()</code>: valida firma, expiración, audiencia y emisor del token, y si algo falla no hay usuario, nunca uno por defecto. El contexto de la política se arma solo con lo que viene de un token verificado, jamás del cuerpo de la petición. En el front, un interceptor adjunta el token a cada llamada. Como la zona viaja en el token, el cambio de zona de un vendedor se ve cuando su token se renueva. Fijamos tokens de 15 minutos, y eso es lo que Gerencia sabe que tarda.</p></div></li>
+<li><time>14:00</time><div><h4>Un front que no sabe de clientes</h4>
+<p>Frontend escribió tres piezas, ninguna con la palabra «cliente»: un servicio HTTP con <code>metadata</code> e <code>invoke</code>, un adaptador, y una sola pantalla con una sola ruta, <code>/:target/:key</code>. La pantalla muestra tal cual los errores que devuelve el servidor, sin reinterpretarlos.</p>
+<p>Hubo una tentación. Al crear un cliente, la zona es obligatoria, y lo cómodo era precargarla en el navegador leyendo el token. No lo hicimos: eso es una derivación, lógica de negocio, y su dueño es el servidor. Si el formulario no la envía, el host completa la zona con la del contexto antes de invocar al motor; y si la envía distinta, el motor la rechaza por el filtro de zona. El front sigue sin saber nada del token, salvo adjuntarlo.</p></div></li>
+<li><time>15:00</time><div><h4>Cómo se dibuja un formulario sin reglas en Angular</h4>
+<p>La pregunta de QA fue la mejor de la semana: si las reglas no están en Angular, ¿cómo sabe el formulario que el nombre admite 100 caracteres, que la zona es de solo lectura y que no hay Eliminar? Porque <b>le llegan como datos</b>. La pantalla pide <code>/metadata</code>, y el servidor responde ya recortado para ese usuario:</p>
+<pre>{ "operations": ["LIST","GET","CREATE","UPDATE"],
+  "fields": [
+    { "name": "name", "label": "Nombre", "constraints": { "maximumLength": 100 },
+      "operations": ["LIST","GET","CREATE","UPDATE"] },
+    { "name": "zone", "label": "Zona",   "constraints": { "maximumLength": 20 },
+      "operations": ["LIST","GET","CREATE"] } ] }</pre>
+<p>El adaptador convierte cada campo en tres cosas: su definición (el tipo elige el componente del tema), su contexto (el valor, y solo lectura si su operación no vino) y su regla de validación (las mismas restricciones). La biblioteca de interfaz arma el formulario y valida antes de guardar. El mismo código dibuja una pantalla para el vendedor y otra para el supervisor. <b>El formulario no contiene reglas: contiene un intérprete.</b></p></div></li>
+<li><time>16:00</time><div><h4>Probar por la API, no solo por la pantalla</h4>
+<p>QA probó primero contra la API, con los usuarios reales de prueba. El cliente de SUR no existe para el vendedor NORTE. Cambiar la zona, eliminar o crear en otra zona se rechaza. El vendedor sin zona recibe cero operaciones. El servidor cumplía todo.</p>
+<p>Pero la pantalla mentía: el detalle ofrecía Eliminar, y al pulsarlo el servidor lo rechazaba. Ese es el valor de tener la política en un solo lugar: el error del front fue <b>molesto, no peligroso</b>.</p></div></li>
+<li><time>17:30</time><div><h4>Arreglar la causa, no el síntoma</h4>
+<p>La causa era una lista de acciones escrita a mano en el detalle, la única que no salía de los metadatos. Ahora grilla y detalle toman las acciones del mismo lugar. Y escribimos la prueba que lo habría atrapado: una matriz de rol por operación contra la API, y una prueba de pantalla que exige que Eliminar no aparezca para el vendedor. El pipeline pasó de 3 a casi 10 minutos. Decidimos que corra en cada PR: una regla de permisos que solo se prueba de noche llega rota a la mañana.</p></div></li>
+</ol>
+
+<h3 class="dayh">Miércoles · revisar y desplegar</h3>
+<ol class="tl">
+<li><time>10:00</time><div><h4>Revisión cruzada</h4>
+<p>Frontend revisó el backend y confirmó que el rol y la zona salen solo del token. Backend revisó el front y confirmó que no hay ningún «si el rol es vendedor» escondido. Salieron dos comentarios, y los dos se resolvieron ahí mismo:</p>
+<ul>
+<li><b>«No queda registro de quién cambió qué.»</b> Era justo lo que la auditoría de noviembre había necesitado. El host ahora escribe una línea por cada escritura, aceptada o rechazada: quién, destino, operación, llave y resultado. Son pocas líneas, y no tenía sentido dejarlas para otra tarjeta.</li>
+<li><b>«¿Un rechazo por permisos no debería ser 403 en vez de 422?»</b> Hoy el motor responde 422 a todo rechazo, y distinguirlos obligaría a interpretar códigos internos que pueden cambiar. Decidimos mantener 422 y documentarlo en el contrato de nuestra API. Es una decisión tomada, no una duda pendiente.</li>
+</ul></div></li>
+<li><time>19:00</time><div><h4>La ventana de despliegue</h4>
+<p>El orden importa: primero lo que decide y después lo que muestra. Primero el DDL, después el backend con los YAML nuevos, y al final el front. Tres cosas que el runbook dice en negrita:</p>
+<ul>
+<li><b>Un proceso recién reiniciado no tiene versión anterior.</b> Si <code>load()</code> falla en producción, la aplicación no arranca. Por eso los YAML tienen que haber cargado ya en integración, contra el mismo esquema.</li>
+<li><b>Subir la revisión de la política invalida las paginaciones abiertas.</b> Quien tenga una lista abierta tendrá que recargarla, así que se avisa antes.</li>
+<li><b>«Proceso vivo» no es «listo».</b> Operaciones vigila el log hasta ver la generación nueva publicada, y prueba con un usuario de cada rol: el vendedor no ve DELETE, el supervisor sí.</li>
+</ul></div></li>
+</ol>
+
+<h3 class="dayh">Jueves · aceptar y aprender</h3>
+<ol class="tl">
+<li><time>8:30</time><div><h4>Cada rol lo comprueba</h4>
+<p>El vendedor ve sus 212 clientes, sin Eliminar y con la zona bloqueada. El supervisor asigna los 9 clientes sin zona. Y, como ahora puede editar la zona desde la misma pantalla y cada cambio queda registrado, devuelve a SUR los 14 clientes de la auditoría. No hizo falta un script contra la base de datos. Gerencia verifica los cuatro criterios y cierra VEN-230.</p></div></li>
+<li><time>9:00</time><div><h4>La retro</h4>
+<p>Lo que aprendimos, en una frase: <b>ningún criterio era una regla de datos</b>. ARP dio el punto de extensión, y la regla la escribimos nosotros. Lo que no vimos venir fue la identidad, que se llevó la mitad del esfuerzo. Desde ahora está en la lista de preguntas del refinamiento. La definición de terminado suma un punto: los permisos se prueban por rol, en pantalla y por API.</p></div></li>
+<li><time>10:00</time><div><h4>La regla que ARP no ejecuta</h4>
+<p>Gerencia pidió algo más: si el cliente es empresa, el NIT es obligatorio. Depende de dos campos, así que no es una regla de datos. Tampoco trata de quién puede qué, así que no es política. Es lógica de negocio. No se fuerza en el YAML, no se esconde en el authorizer y no se copia en el front.</p>
+<p>Primero entraron las columnas <code>type</code> y <code>nit</code>, por el camino corto: DDL, YAML y <code>load()</code>. Después, la regla, en un solo archivo de reglas de negocio, una función por regla, que el host ejecuta antes de invocar al motor:</p>
+<pre>'VEN-235 · NIT obligatorio para empresas' =>
+    static function (string $op, array $values, array $current): ?string {
+        $row = $values + $current;     // en un UPDATE solo llegan los cambios
+        return ($row['type'] ?? null) === 'EMPRESA' && trim((string)($row['nit'] ?? '')) === ''
+            ? 'El NIT es obligatorio para clientes empresa.' : null;
+    },</pre>
+<p>En un UPDATE solo llegan los cambios, así que el host lee primero la fila actual, con el mismo contexto del usuario, para respetar su filtro de zona. Esa lectura extra es el precio de que el motor todavía no tenga un punto de extensión para estas reglas. Lo propusimos al contrato, y mientras tanto el archivo de reglas es su único dueño. El mensaje sale tal cual en la pantalla, porque el front ya mostraba los errores del servidor sin tocarlos.</p></div></li>
+</ol>
+
+<h3 class="dayh">Un mes después · la prueba de fuego</h3>
+<ol class="tl">
+<li><time>Mes 2</time><div><h4>La política cambia, y solo cambia la política</h4>
+<p>Gerencia decide que cada supervisor también tiene zona propia. El cambio son dos líneas en el servidor: el filtro de zona aplica a todos, y sube la revisión de la política. No se toca el YAML ni el front. Fue tan simple porque el primer lunes pedimos que el token trajera la zona también para los supervisores. Se desplegó con el mismo aviso de recargar las listas abiertas.</p></div></li>
+</ol>
+
+<h3 class="dayh">Dónde terminó cada regla</h3>
+<div class="wscroll"><table class="grid">
+<thead><tr><th>Regla</th><th>Tipo</th><th>Único dueño</th></tr></thead>
+<tbody>
+<tr><td>La zona existe y tiene a lo sumo 20 caracteres</td><td>Regla de datos</td><td>llave foránea en la base + YAML</td></tr>
+<tr><td>Ver, crear y editar solo en su zona</td><td>Política de acceso</td><td>filtro por fila en la autorización</td></tr>
+<tr><td>No cambiar la zona; eliminar solo supervisores</td><td>Política de acceso</td><td>campos escribibles y operaciones en la autorización</td></tr>
+<tr><td>Quién es el usuario, su rol y su zona</td><td>Identidad</td><td>proveedor de identidad + verificación del token</td></tr>
+<tr><td>Completar la zona al crear</td><td>Lógica de negocio</td><td>host, antes de invocar al motor</td></tr>
+<tr><td>NIT obligatorio para empresas</td><td>Lógica de negocio</td><td>archivo de reglas de negocio</td></tr>
+<tr><td>Qué se ve y qué se puede tocar</td><td>Presentación</td><td>se deriva de los metadatos</td></tr>
+<tr><td>Quién cambió qué, o intentó y fue rechazado</td><td>Auditoría</td><td>registro del host</td></tr>
+</tbody></table></div>
+<p>Al final de la semana no quedó ninguna duda flotando. Cada pregunta terminó en una decisión con dueño: 422 documentado, tokens de 15 minutos, la matriz de pruebas en cada PR, la zona como STRING con llave foránea hasta que llegue ENUM, y las reglas entre campos en su archivo hasta que el contrato las soporte. Cambiar un YAML sigue exigiendo desplegar. Eso tampoco es una duda: es una decisión. Prefiero que lo que corre en producción sea exactamente lo que pasó por el PR y por la CI.</p>
+
+<h2>Lo que se dibuja solo, y lo que vas a tener que escribir</h2>
+<p>Es la pregunta que surge apenas se ve la demo: «entonces, ¿las pantallas se generan solas?». La respuesta honesta es <b>no del todo</b>. Y conviene saberlo ahora y no a mitad de un proyecto.</p>
+<p>La biblioteca de interfaz dibuja formularios y grillas, pero no llama al backend ni sabe qué es ARP. Lo automático existe solo si tu equipo escribe una vez las piezas que conectan los metadatos con la pantalla. Esas piezas no vienen en los repositorios. Ayuda pensarlo en tres capas:</p>
+<div class="layers">
+<span>A · Se dibuja sola<small>sale de /metadata, para cada usuario</small></span>
+<span>B · Se escribe una vez<small>código genérico, fijo en tu base</small></span>
+<span class="obs">C · Se escribe por pantalla<small>solo donde los metadatos no alcanzan</small></span>
+</div>
+
+<h3>A · Lo que sale de los metadatos</h3>
+<p>Con la capa B en su lugar, esto aparece sin escribir una línea por entidad. Cambia cuando cambia un YAML o la política, no cuando cambia el código:</p>
+<div class="wscroll"><table class="grid">
+<thead><tr><th>Lo que ve el usuario</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td>Qué campos aparecen y en qué orden</td><td>los campos de la proyección</td></tr>
+<tr><td>La etiqueta de cada campo</td><td>el <code>label</code> del YAML</td></tr>
+<tr><td>El tipo de control: texto, número, fecha…</td><td>el tipo del campo, que elige el componente del tema</td></tr>
+<tr><td>Obligatorio y nulable</td><td><code>requiredOnCreate</code> y <code>nullable</code></td></tr>
+<tr><td>La validación mientras escribes</td><td>las restricciones: largos y patrón en textos; mínimo, máximo y múltiplo en enteros</td></tr>
+<tr><td>Un campo de solo lectura</td><td>sus operaciones no incluyen UPDATE (o CREATE, al crear)</td></tr>
+<tr><td>Los botones disponibles, como Eliminar</td><td>las operaciones del destino para ese usuario</td></tr>
+<tr><td>La llave de cada fila y el tamaño de página</td><td><code>identity</code> y <code>pagination</code></td></tr>
+<tr><td>Qué pantallas existen para ese usuario</td><td><code>/targets</code>, si armas el menú con esa lista</td></tr>
+<tr><td>Un formulario usable sin diseñarlo</td><td>la biblioteca arma uno simple cuando no hay layout</td></tr>
+</tbody></table></div>
+
+<h3>B · Lo que se escribe una vez y queda fijo</h3>
+<p>Esto lo construyes al principio y casi no lo vuelves a tocar, salvo cuando cambia la versión de Angular o de la biblioteca:</p>
+<ul>
+<li><b>La instalación</b>: los paquetes de la biblioteca, el tema y su hoja de estilo.</li>
+<li><b>El cliente HTTP</b> de <code>targets</code>, <code>metadata</code> e <code>invoke</code>, más el interceptor que adjunta el token.</li>
+<li><b>El adaptador</b> que traduce los metadatos a definiciones, contextos y reglas de validación de la biblioteca.</li>
+<li><b>Una pantalla genérica</b> de grilla y formulario, con una ruta genérica (<code>/:target/:key</code>) y un menú construido con <code>/targets</code>.</li>
+<li><b>El ciclo de edición y guardado</b>: crear; actualizar enviando lo que el usuario vio antes de editar; eliminar con los valores confirmados; manejar el conflicto (409) y mostrar tal cual los errores del servidor (422).</li>
+<li><b>La paginación</b> con los tokens de continuación.</li>
+<li><b>El login</b> con tu proveedor de identidad, y los textos fijos de la interfaz con su traducción.</li>
+</ul>
+<p>En la semana de VEN-230, esto fueron el servicio HTTP, el adaptador y la pantalla genérica del martes. Ninguno dice «cliente».</p>
+
+<h3>C · Lo que se escribe por pantalla, porque los metadatos no lo traen</h3>
+<p>Esta es la parte que nadie te cuenta. Hay cosas que <b>existen en el YAML pero no llegan a la pantalla</b>, y otras que directamente no existen:</p>
+<div class="wscroll"><table class="grid">
+<thead><tr><th>Necesidad</th><th>Por qué no se dibuja sola</th></tr></thead>
+<tbody>
+<tr><td>Pestañas, secciones y grupos</td><td>los metadatos no describen layout</td></tr>
+<tr><td>El título de la pantalla y del menú</td><td>el destino llega con su id técnico, <code>demo.customers</code>; la proyección no tiene etiqueta</td></tr>
+<tr><td>Textos de ayuda</td><td>el YAML admite <code>description</code> y <code>hint</code>, pero la API solo exporta <code>label</code></td></tr>
+<tr><td>Listas desplegables, como elegir la zona</td><td>los metadatos no traen llaves foráneas ni valores posibles; el selector y su fuente de datos son código</td></tr>
+<tr><td>Formatos de moneda, fecha o porcentaje</td><td>la biblioteca nunca infiere un formato a partir del nombre o del valor; se declara por columna</td></tr>
+<tr><td>Documentos con cabecera y líneas, como un pedido</td><td>la interfaz los soporta, pero el backend todavía no escribe agregados</td></tr>
+<tr><td>Pantallas de proceso: aprobar, flujos, tableros</td><td>están fuera del alcance del motor</td></tr>
+</tbody></table></div>
+<p>Un ejemplo de la misma semana: el supervisor vería la zona como <b>texto libre</b>, aunque la base tenga su tabla de zonas con llave foránea. La base rechazaría una zona inventada, pero el desplegable con las zonas válidas lo tiene que programar alguien. Es capa C, y mejor decirlo que esconderlo.</p>
+
+<h3>Cómo lo resumo</h3>
+<p>Los metadatos deciden <b>qué se muestra y qué se permite</b>. La capa B decide <b>cómo se conecta y se guarda</b>, y se escribe una vez. La capa C cubre <b>lo que el contrato todavía no describe</b>. Para un maestro simple, la capa C puede ser cero. Para una pantalla de negocio rica, la capa C es la mayor parte del trabajo. Esa diferencia es la que conviene medir antes de elegir esta arquitectura para un proyecto.</p>
+
+<h2>Y en el backend: lo que hace el motor, y lo que escribes tú</h2>
+<p>La misma pregunta, del otro lado: «¿el backend también se genera solo?». Tampoco del todo. El motor hace mucho trabajo difícil que nadie debería reescribir, pero no es un servidor listo para producción. Es una biblioteca que tu aplicación compone. Sirven las mismas tres capas:</p>
+<div class="layers">
+<span>A · Lo hace el motor<small>a partir del YAML y de la base real</small></span>
+<span>B · Se escribe una vez<small>la composición y la infraestructura</small></span>
+<span class="obs">C · Se escribe por recurso<small>donde el YAML no alcanza</small></span>
+</div>
+
+<h3>A · Lo que el motor resuelve solo</h3>
+<p>Con la composición en su lugar, esto funciona para cualquier recurso declarado, sin escribir código para él:</p>
+<div class="wscroll"><table class="grid">
+<thead><tr><th>Qué hace</th><th>Cómo lo hace</th></tr></thead>
+<tbody>
+<tr><td>Leer y validar los YAML</td><td>parser estricto, esquemas cerrados y límites de tamaño; un error frena la carga con un código exacto</td></tr>
+<tr><td>Conocer la base de datos</td><td>observa tipos, nulabilidad, llave primaria, índices y llaves foráneas de cada tabla registrada</td></tr>
+<tr><td>Combinar las capas</td><td>diccionario, lógico, físico y proyección; si algo no cuadra, rechaza todo y sigue la versión anterior</td></tr>
+<tr><td>Exponer la API</td><td><code>targets</code>, <code>metadata</code> recortada por usuario, e <code>invoke</code> con LIST, GET, CREATE, UPDATE y DELETE</td></tr>
+<tr><td>Validar cada valor</td><td>tipos y restricciones con aritmética exacta, igual que en el navegador</td></tr>
+<tr><td>Decidir qué operaciones existen</td><td>cruza lo declarado, lo publicado, lo que el proveedor puede hacer (con una sonda sin DML) y lo que autoriza tu política</td></tr>
+<tr><td>Aplicar el filtro por fila</td><td>antes de paginar, y otra vez en cada escritura</td></tr>
+<tr><td>Escribir SQL</td><td>parametrizado, en el dialecto de cada motor y en transacciones propias</td></tr>
+<tr><td>Paginar</td><td>por llave primaria (keyset), con un máximo de 100 filas y tokens cifrados atados al usuario y a la política</td></tr>
+<tr><td>Proteger contra ediciones simultáneas</td><td>UPDATE compara campo por campo con lo que el usuario vio (409 si cambió); DELETE exige los valores confirmados</td></tr>
+<tr><td>Responder errores</td><td>sin SQL, credenciales ni trazas</td></tr>
+</tbody></table></div>
+
+<h3>B · Lo que se escribe una vez y queda fijo</h3>
+<p>Esto es la plataforma alrededor del motor. Se construye al principio y casi no cambia:</p>
+<ul>
+<li><b>La composición del host.</b> Es el código que arma las piezas del motor y las conecta. Tiene tres partes:
+<ul>
+<li><b>El catálogo de la aplicación.</b> No es un archivo ni una tabla: es el objeto <code>ApplicationCatalog</code>, que se crea con tres datos. La carpeta raíz de la aplicación, donde están <code>config/</code> y <code>metadata/</code>. El registro de conexiones. Y si se habilitan las escrituras. Al llamar a <code>load()</code>, ese objeto lee los YAML, observa la base, combina las capas y publica una generación. El resto del host le pregunta a él qué destinos existen (<code>targets()</code>) y qué está publicado. Hay uno por aplicación o por tenant, y no hay ninguno global.
+<pre>$catalog = new ApplicationCatalog($applicationRoot, [
+    'primary' => ['driver' => 'mariadb', 'factory' => $crearConexion],
+], true);   // true: habilita CREATE, UPDATE y DELETE</pre></li>
+<li><b>Las conexiones.</b> Cada una es una función que recibe a qué tabla se quiere llegar y devuelve una conexión ya abierta. Las credenciales se leen del entorno o de tu gestor de secretos, nunca del YAML. Así, el YAML solo dice «primary», y el host decide qué servidor, qué usuario y qué base es eso en cada ambiente.</li>
+<li><b>El lector y el escritor de cada motor</b>, que generan el SQL en su dialecto.</li>
+</ul>
+En la demo, todo esto se arma de nuevo en cada petición. En producción se compone una vez por proceso, se llama a <code>load()</code> al arrancar y se usa un pool de conexiones.</li>
+<li><b>La configuración de infraestructura</b>: <code>databases.yaml</code> y, si hacen falta, los vínculos físicos y las carpetas de metadatos.</li>
+<li><b>El transporte HTTP.</b> La API de la demo es, en sus propias palabras, una adaptación de demostración y <b>no un contrato normativo</b>. En tu proyecto, las rutas, el CORS, los límites de tamaño y la traducción de resultados a códigos HTTP van en tu framework.</li>
+<li><b>La autenticación</b>: verificar el token de tu proveedor de identidad y construir el contexto (usuario, revisión de la política y lo que la política necesite) solo con datos verificados.</li>
+<li><b>La estructura de la autorización</b>: la función que el motor llama y el registro de recursos que consulta. Las reglas concretas van en la capa C.</li>
+<li><b>El ejecutor de reglas de negocio</b>: el punto donde el host corre la lógica que el motor no ejecuta, antes de invocarlo, con su lectura de la fila actual cuando hace falta.</li>
+<li><b>El registro de auditoría</b>: una línea por cada escritura, aceptada o rechazada.</li>
+<li><b>El arranque y la operación</b>: llamar a <code>load()</code> al iniciar y fallar rápido si no carga; invalidar la observación física después de un cambio de esquema; vigilar que la generación quede publicada. Opcionalmente, guardar el físico observado para no consultar la base en cada arranque.</li>
+</ul>
+<p>En la semana de VEN-230, esto fueron <code>verifiedClaims()</code>, la construcción del contexto, el ejecutor de reglas y el registro de escrituras. Ninguna de esas piezas dice «cliente».</p>
+
+<h3>C · Lo que se escribe por recurso</h3>
+<p>Aquí está la letra chica, en letra grande. Agregar un recurso no es solo YAML:</p>
+<div class="wscroll"><table class="grid">
+<thead><tr><th>Por cada recurso o caso</th><th>Qué es y dónde va</th></tr></thead>
+<tbody>
+<tr><td>Sus YAML: lógico, proyección y publicación</td><td>declarativo; no es código, pero es trabajo por entidad</td></tr>
+<tr><td>Su entrada en el registro de recursos</td><td>conexión, tabla, operaciones, campos visibles y escribibles; en la demo es un archivo PHP</td></tr>
+<tr><td>Su tabla</td><td>el motor no crea ni migra tablas: el DDL es del DBA, con tu herramienta de migraciones</td></tr>
+<tr><td>Su política concreta</td><td>quién puede qué y sobre qué filas, dentro de la función de autorización</td></tr>
+<tr><td>Sus reglas de negocio</td><td>reglas entre campos, cálculos y derivaciones, como la del NIT o completar la zona</td></tr>
+<tr><td>Sus procesos</td><td>aprobar, facturar, escrituras de cabecera y líneas, reportes, integraciones: servicios propios</td></tr>
+</tbody></table></div>
+<p>Y una limitación que conviene mirar antes que nada, porque cambia cuánto pesa la capa C. Hoy, el motor <b>solo escribe tablas</b> que cumplen tres condiciones:</p>
+<ul>
+<li>la llave primaria es de <b>una sola columna</b>;</li>
+<li>la llave <b>no es autoincremental ni generada</b>: el valor se asigna a mano;</li>
+<li><b>todas</b> las columnas de la tabla son INTEGER, STRING o TEXT.</li>
+</ul>
+<p>La tercera es la que más sorprende. Basta con que la tabla tenga una sola columna de fecha o de importe, aunque no la publiques, para que el motor la deje <b>solo de lectura</b>. La lectura sí funciona con todos los tipos. Para muchas tablas reales de un ERP, eso significa que hoy ARP las <i>muestra</i> pero no las <i>escribe</i>, y esas escrituras van en servicios propios hasta que el perfil crezca.</p>
+
+<h3>Cómo lo resumo</h3>
+<p>El motor resuelve lo que es igual para todos los recursos y es fácil de hacer mal: validar exacto, autorizar en capas, filtrar filas, escribir SQL seguro, paginar y proteger la concurrencia. La capa B la escribes una vez y es tu plataforma: transporte, identidad, auditoría y operación. La capa C es por recurso: un YAML, una entrada de registro, su política y su lógica de negocio. Para maestros de una tabla simple, la capa C es casi solo YAML. Para tablas con fechas, importes o llaves autoincrementales, o para procesos de negocio, la capa C es código. Mídelo con tus tablas reales antes de decidir.</p>
+
+<h2>Lo que no es (todavía)</h2>
+<p>Conviene saberlo antes de descubrirlo:</p>
+<ul>
+<li>Hoy es, sobre todo, un <b>CRUD de maestros</b> muy bien hecho: clientes, productos, catálogos. Los pedidos con líneas, los flujos y los cálculos siguen en código.</li>
+<li>No es un motor de reglas de proceso, y no pretende serlo.</li>
+<li>Escribir solo funciona en MariaDB, desde PHP. Leer funciona en cuatro motores.</li>
+<li>No trae autenticación: el punto de extensión está, pero el login lo pone tu plataforma.</li>
+<li>Es una versión preliminar, sin paquetes publicados.</li>
+</ul>
+
+<h2>Si te reconociste en el primer párrafo</h2>
+<p>Si alguna vez cambiaste un límite en un lugar y olvidaste los otros dos, esto es para ti. El código es abierto. Léelo, pruébalo y, si encuentras algo, cuéntaselo a su autor:</p>
+<ul class="links">
+<li><a href="https://github.com/alxarafe/arp-php">arp-php</a> · el motor completo, con CRUD sobre MariaDB</li>
+<li><a href="https://github.com/alxarafe/arp-java">arp-java</a> · la misma especificación, en Java 25</li>
+<li><a href="https://github.com/alxarafe/angular-ui-runtime">angular-ui-runtime</a> · la interfaz, sin lógica de negocio</li>
+</ul>
+<p class="end">Una regla debería tener un solo dueño. Todo lo demás es una copia esperando desincronizarse.</p>
+<p class="thanks">Gracias, Rafael, por escribir con tanto cuidado lo que casi todos resolvemos a las apuradas. Puedes seguir su trabajo en <a href="https://www.linkedin.com/in/rsanjose/">LinkedIn</a> y en <a href="https://github.com/rsanjoseo">GitHub</a>.</p>
+</article>
+
+<p class="note" id="note"></p>
+</div>
+</main>
+<script>
+{
+const COLS=['Pedido','Análisis','Construcción','Pruebas','Revisión','Despliegue','Verificación','Hecho'];
+const R2={
+CA:{n:'Chief Software Architect',d:'Responde por la arquitectura completa: decisiones, límites y riesgos.'},
+TU:{n:'Tú',d:'Desarrollador Java EE que llega nuevo al proyecto.'}};
+const X_YAML=[
+{t:'La especificación: ocho documentos y cómo se citan',c:'Especificación YAML',
+g:{a:'Mapa de los documentos de metadatos: discovery, databases y physical-bindings configuran; diccionario, lógico y proyección se escriben; el físico se observa; publications expone',n:[
+{id:'disc',k:'con',x:20,y:20,w:210,t:'metadata-discovery.yaml',s:'arp.metadata-discovery/v1\nroots: [metadata]'},
+{id:'dbs',k:'con',x:20,y:170,w:210,t:'databases.yaml',s:'arp.databases/v1\nconexión y driver'},
+{id:'bind',k:'con',x:20,y:320,w:210,t:'physical-bindings.yaml',s:'arp.physical-bindings/v1\nconexión, tabla, schema'},
+{id:'dict',k:'con',x:280,y:20,w:200,t:'Diccionario',s:'arp.dictionary/v1\ntipos reutilizables'},
+{id:'phys',k:'ext',x:280,y:320,w:200,t:'Físico',kl:'Observado de la BD',s:'arp.physical/v1\ncolumnas, PK, índices, FK'},
+{id:'log',k:'con',x:500,y:170,w:200,t:'Lógico',s:'arp.logical/v1\nentidad y restricciones'},
+{id:'proj',k:'con',x:750,y:170,w:190,t:'Proyección',s:'arp.projection/v1\ncampos y operaciones'},
+{id:'pub',k:'con',x:750,y:320,w:190,t:'publications.yaml',s:'arp.publications/v1\ndestino público'}],
+e:[{f:'disc',t:'dict',l:'roots',ly:-34},{f:'dbs',t:'bind',l:'connection',lx:58},{f:'bind',t:'phys',l:'qué tabla',ly:-50},
+{f:'log',t:'dict',l:'fields.*.dictionary'},{f:'log',t:'phys',l:'physical (o su id)'},{f:'proj',t:'log',l:'source.entity',ly:-56},{f:'pub',t:'proj',l:'projection',lx:-58}]},
+L:[{r:'TU',s:'«¿Cuántos tipos de YAML hay? Veo archivos en config/ y en metadata/.»'},
+{r:'CA',s:'«Ocho formatos, cada uno con su apiVersion. Tres son de infraestructura: dónde buscar metadatos, qué conexiones existen y a qué tabla apunta cada cosa. Tres son de negocio: diccionario, lógico y proyección. Uno no lo escribes tú: el físico se observa de la base de datos. Y publications decide qué sale por la API.»'},
+{r:'TU',s:'«¿Y cómo se relacionan?»'},
+{r:'CA',s:'«Por identificadores con forma modulo.nombre. El lógico cita al diccionario y al físico; la proyección cita al lógico, o a otra proyección; la publicación cita a la proyección. Si una referencia no existe, el catálogo entero se rechaza.»'}],
+f:[['src/Configuration/schemas/*.schema.json','databases, discovery, bindings, publications'],['src/Cds/schemas/*.schema.json','logical, projection, physical'],['config/databases.yaml','obligatorio'],['physical-bindings.yaml · metadata-discovery.yaml','opcionales: vacío y roots: [metadata]']],
+l:'Infraestructura, negocio y exposición quedan en <b>documentos separados</b>: cada uno cambia por motivos distintos.'},
+{t:'Las reglas del lenguaje YAML',c:'Especificación YAML',
+T:[{kind:'editor',app:'VS Code',file:'demo/application/metadata/dictionary/demo.yaml',branch:'main',lang:'YAML',start:1,
+code:` apiVersion: arp.dictionary/v1
+ elements:
+   - id: demo.itemCode          # modulo.nombre, máx. 128
+     type: STRING               # uno de 11 tipos escalares
+     label: Item code
+     constraints:
+       minimumLength: 1
+       maximumLength: 12`},
+{kind:'editor',app:'VS Code',file:'demo/application/metadata/modules/demo/logical/items.yaml',branch:'main',lang:'YAML',start:1,
+code:` apiVersion: arp.logical/v1
+ id: demo.items
+ physical: demo.items           # si se omite, usa el id
+ fields:
+   code:
+     dictionary: demo.itemCode  # hereda tipo y restricciones
+     label: Code
+   rating:
+     constraints:
+       minimum: '0'             # números entre comillas
+       maximum: '10'
+     label: Rating`},
+{kind:'term',app:'Terminal',title:'lo que el parser rechaza (fuentes del diccionario)',
+code:`base: &b { maximumLength: 12 }      → DICTIONARY_DOCUMENT_INVALID  (anclas y alias)
+<<: *b                              → DICTIONARY_DOCUMENT_INVALID  (merge)
+!!str 10                            → DICTIONARY_DOCUMENT_INVALID  (etiquetas)
+maximumLength: 12 · maximumLength: 20 → rechazado                  (clave duplicada)
+activo: yes                         → texto "yes", nunca booleano
+fuente de 2 MiB                     → DICTIONARY_LIMIT_EXCEEDED`}],
+L:[{r:'TU',s:'«¿Por qué tan estricto? En otros proyectos el YAML acepta casi cualquier cosa.»'},
+{r:'CA',s:'«Porque PHP, Java y Angular tienen que leer exactamente lo mismo. Si un parser convierte yes en true y otro no, la misma regla vale distinto en cada lenguaje. Por eso hay un perfil YAML portable: sin anclas, alias, merges ni etiquetas; solo null, true, false y números JSON se interpretan; todo lo demás es texto.»'},
+{r:'CA',s:'«Además los esquemas son cerrados: una clave que no existe es un error, no se ignora. Y hay valores por defecto pensados: si omites operations en una proyección directa, tienes las cinco; si escribes [], ninguna. Una proyección derivada nunca puede ampliar campos ni operaciones, y la publicación solo puede recortar.»'}],
+f:[['Tipos (11)','BOOLEAN, STRING, TEXT, INTEGER, DECIMAL, UUID, DATE, TIME, DATETIME, ENUM, BINARY'],['Restricciones','minimum, maximum, exclusiveMinimum/Maximum, multipleOf, minimumLength, maximumLength, precision, scale, pattern'],['Límites por fuente','1 MiB, 2048 elementos, profundidad 128, números ≤ 256 caracteres'],['Textos','label, description, hint']],
+l:'Un lenguaje de reglas <b>pequeño y cerrado</b> es lo que permite que tres implementaciones den el mismo resultado.'}];
+const X_MOTOR={t:'El motor por dentro',c:'N3 · Motor',
+g:{a:'Componentes internos del motor: Source, Parser, Definition y Catalog; la validación pasa por Scalar, Number y Pattern',
+b:[{x:10,y:10,w:940,h:420,l:'Motor ARP · diccionario y validación'}],n:[
+{id:'src',k:'cmp',x:30,y:40,w:170,t:'Source',s:'bytes inmutables +\nidentidad de origen'},
+{id:'par',k:'cmp',x:240,y:40,w:180,t:'Parser',s:'JSON / YAML seguro,\nsin claves duplicadas'},
+{id:'def',k:'cmp',x:460,y:40,w:200,t:'Definition',s:'formas cerradas,\ndominios, ENUM'},
+{id:'cat',k:'cmp',x:700,y:40,w:230,t:'Catalog',s:'inmutable · ids ordenados\nresolve() · validate()'},
+{id:'num',k:'cmp',x:200,y:280,w:200,t:'Number',s:'decimal exacto,\nsin float'},
+{id:'sca',k:'cmp',x:460,y:280,w:200,t:'Scalar',s:'tipo → léxico →\nrestricciones'},
+{id:'pat',k:'cmp',x:700,y:280,w:230,t:'Pattern',s:'gramática ASCII portable,\nsin backtracking'}],
+e:[{f:'src',t:'par',l:'bytes',ly:-56},{f:'par',t:'def',l:'árbol',ly:-56},{f:'def',t:'cat',l:'todo o nada',ly:-56},
+{f:'cat',t:'sca',l:'validate(id, valor)'},{f:'sca',t:'num',l:'compara',ly:-56},{f:'sca',t:'pat',l:'coincide',ly:-56}]},
+L:[{r:'TU',s:'«Cuando dices “el motor”, ¿qué es exactamente?»'},
+{r:'CA',s:'«Una biblioteca sin framework, sin HTTP y sin base de datos en su núcleo. Recibe bytes, los parsea con reglas estrictas, valida cada definición y produce un Catalog inmutable. A partir de ahí solo responde dos preguntas: qué es este elemento y si este valor es válido.»'},
+{r:'TU',s:'«¿Por qué tanto cuidado con los números?»'},
+{r:'CA',s:'«Porque un DECIMAL(18,2) con float pierde centavos, y un INT64 grande no cabe en el double de JavaScript. Todo se compara como texto decimal exacto. Y los patrones usan una gramática propia: el regex de cada lenguaje se comporta distinto y algunos se cuelgan con entradas maliciosas.»'},
+{r:'CA',s:'«validate no recorta espacios, no redondea, no convierte. Si el valor no es exactamente válido, lo dice; si lo es, devuelve su forma normalizada: 1.2300 pasa a ser 1.23.»'}],
+f:[['src/Internal/Parser.php','JSON y perfil YAML portable'],['src/Internal/Definition.php','propiedades reconocidas y dominios'],['src/Internal/Number.php · Scalar.php','aritmética y validación exactas'],['src/Internal/Pattern.php','O(átomos × bytes de entrada)'],['arp-java: CatalogBuilder, ScalarValidator, PortablePattern','mismos papeles en Java']],
+l:'El núcleo es <b>puro</b>: sin E/S ni estado global. Eso lo hace fácil de probar y de portar a otro lenguaje.'};
+const X_POL={t:'Cómo se define una política',c:'N3 · Políticas',
+g:{a:'Las operaciones efectivas son la intersección de lo declarado, lo publicado, la capacidad técnica y la autorización; el resultado se publica por campo en arp.metadata/v1',n:[
+{id:'d1',k:'con',x:20,y:20,w:230,h:80,t:'Declarado',s:'proyección: operations'},
+{id:'d2',k:'con',x:20,y:125,w:230,h:80,t:'Publicado',s:'publications.yaml'},
+{id:'d3',k:'cmp',x:20,y:230,w:230,h:80,t:'Capacidad técnica',s:'probe del proveedor, sin DML'},
+{id:'d4',k:'cmp',x:20,y:335,w:230,h:80,t:'Autorizado',s:'authorizer(target, op, ctx)'},
+{id:'eff',k:'cmp',x:370,y:150,w:260,h:130,t:'Operaciones efectivas',s:'intersección de las cuatro\n+ escribir exige GET autorizado\n+ DELETE exige vista completa'},
+{id:'meta',k:'con',x:700,y:170,w:240,h:90,t:'arp.metadata/v1',s:'operations por campo\nwritableFields → CREATE/UPDATE'}],
+e:[{f:'d1',t:'eff'},{f:'d2',t:'eff'},{f:'d3',t:'eff'},{f:'d4',t:'eff'},{f:'eff',t:'meta',l:'publica',ly:-56}]},
+T:[{kind:'editor',app:'VS Code',file:'demo/crud-composition.php',branch:'main',lang:'PHP',start:64,
+code:`     $authorizer = static function ($target, $operation, $context) use ($resources): array {
+         $permission = $resources[$target] ?? null;
+         return [
+             'allowed' => $permission !== null && ($context['identity'] ?? '') === 'demo-local'
+                 && in_array($operation, $permission['operations'], true),
+             'fields' => $permission['fields'] ?? [],
+             'writableFields' => $permission['writableFields'] ?? [],
+             'equalities' => new stdClass()
+         ];
+     };`}],
+L:[{r:'TU',s:'«Entonces, ¿dónde defino quién puede hacer qué?»'},
+{r:'CA',s:'«En una función que tu aplicación entrega al motor. Recibe el destino, la operación y el contexto confiable (identidad y revisión de política, más lo que tú agregues). Devuelve cuatro cosas: si está permitido, qué campos puede ver, cuáles puede escribir y un filtro por fila, equalities.»'},
+{r:'CA',s:'«El motor no confía solo en ella: la cruza con lo declarado, lo publicado y lo que el proveedor puede hacer de verdad, que comprueba con una sonda sin DML. Si no hay GET autorizado, quita las escrituras, porque no podría reconciliarlas. Si la pantalla no muestra todos los campos, quita DELETE.»'},
+{r:'TU',s:'«¿Y si la política no puede decidir?»'},
+{r:'CA',s:'«Devuelve equalities null y el motor falla cerrado. El filtro se aplica antes de paginar, nunca después, y las escrituras fuera de ese ámbito se rechazan. La política es código, no YAML: es la frontera que el diseño protege a propósito.»'}],
+f:[['demo/crud-composition.php:64','authorizer de la demo (identidad fija)'],['src/Cds/CrudApiProfile.php','intersección y operations por campo'],['src/Cds/CrudHost.php','scope() en escrituras'],['docs/sql-php-001.md','contrato del authorizer y equalities']],
+l:'Hay <b>cuatro llaves</b> y todas tienen que abrir. Ninguna de ellas, sola, concede una operación.'};
+const X_SEG={t:'Seguridad por capas',c:'Calidad · Seguridad',
+g:{a:'Capas de seguridad de una petición: transporte, entrada, política y datos; además la ingesta segura de YAML y errores sin filtraciones',n:[
+{id:'rq',k:'spa',x:10,y:176,w:120,t:'Petición'},
+{id:'l1',k:'cmp',x:160,y:150,w:180,h:140,t:'1 · Transporte',s:'Bearer · CORS exacto\nSec-Fetch-Site\nno-store · cuerpo ≤ 64 KiB'},
+{id:'l2',k:'cmp',x:370,y:150,w:180,h:140,t:'2 · Entrada',s:'JSON estricto\nformas cerradas\nsin conexión ni tabla'},
+{id:'l3',k:'cmp',x:580,y:150,w:180,h:140,t:'3 · Política',s:'authorizer + equalities\nscope en escrituras\nfalla cerrada'},
+{id:'l4',k:'cmp',x:790,y:150,w:160,h:140,t:'4 · Datos',s:'SQL parametrizado\nidentificadores del\nregistro confiable'},
+{id:'md',k:'con',x:370,y:330,w:390,t:'Ingesta de YAML',s:'sin etiquetas, anclas, alias ni merges\n1 MiB · 2048 elementos · profundidad 128'},
+{id:'er',k:'ext',x:790,y:330,w:160,t:'Errores',s:'sin SQL, credenciales\nni trazas'},
+{id:'tk',k:'cmp',x:580,y:20,w:370,h:80,t:'Tokens de paginación',s:'AES-256-GCM, atados a identidad, política y generación'}],
+e:[{f:'rq',t:'l1'},{f:'l1',t:'l2'},{f:'l2',t:'l3'},{f:'l3',t:'l4'},{f:'md',t:'l3',l:'catálogo',lx:-40},{f:'l3',t:'tk',l:'firma',lx:34}]},
+L:[{r:'TU',s:'«¿Qué protege este diseño y qué no?»'},
+{r:'CA',s:'«Protege bien la frontera de datos. La petición nunca elige conexión, tabla ni archivo. El SQL siempre va parametrizado y los identificadores salen del registro confiable. La política filtra antes de paginar y vuelve a comprobar en cada escritura. Y los errores no cuentan nada interno: ni SQL, ni credenciales, ni trazas.»'},
+{r:'CA',s:'«También protege la entrada de metadatos. Un YAML malicioso no puede crear objetos, expandir alias ni agotar memoria: hay límites de tamaño, elementos y profundidad.»'},
+{r:'TU',s:'«¿Y lo que no protege?»'},
+{r:'CA',s:'«No hay autenticación real: la demo usa un Bearer compartido y una identidad fija. No hay RBAC, ni registro de auditoría, ni gestión de secretos. El secreto de los tokens es aleatorio y local a cada proceso. Todo eso lo pone tu plataforma.»'}],
+f:[['demo/crud.php:19-36','Bearer, rutas, origen, Sec-Fetch-Site, contexto fijo'],['demo/crud.php:74','cuerpo máximo de 65 536 bytes'],['src/Cds/CrudApiProfile.php:39','errores sin detalles de política ni de BD'],['src/Cds/ListGetHost.php','tokens AES-256-GCM'],['README · Entrada y límites','perfil YAML seguro']],
+dl:['Protegido','Delegado a tu plataforma','Riesgos abiertos'],
+dx:['Inyección SQL: parámetros e identificadores de confianza.','Escalada por petición: no se elige conexión ni tabla.','Fuga de filas: filtro antes de paginar y comprobación al escribir.','YAML hostil: perfil seguro y límites.'],
+di:['Autenticación e IdP.','Roles y RBAC.','Gestión de secretos y rotación.','TLS y red.'],
+q:['No hay registro de auditoría de accesos ni de rechazos.','El secreto de los tokens es local: no se comparte entre instancias.'],
+l:'El motor es <b>seguro por defecto en su frontera</b>, pero no es una plataforma de seguridad completa.'};
+const X_ESC={t:'Escalamiento: qué vive en cada proceso',c:'Calidad · Escalamiento',
+g:{a:'Escalamiento horizontal: dos instancias tras un balanceador, cada una con catálogo, generación y secreto propios, contra la misma base de datos',n:[
+{id:'lb',k:'ext',x:20,y:176,w:150,t:'Balanceador'},
+{id:'a',k:'con',x:250,y:30,w:240,h:120,t:'Instancia A',s:'catálogo en memoria\ngeneración propia\nsecreto AES local'},
+{id:'b',k:'con',x:250,y:290,w:240,h:120,t:'Instancia B',s:'catálogo en memoria\ngeneración propia\nsecreto AES local'},
+{id:'db',k:'bd',x:600,y:40,w:200,h:100,t:'BD relacional',s:'keyset por PK\nlímite ≤ 100'},
+{id:'fs',k:'con',x:600,y:300,w:200,h:100,t:'YAML físico',s:'FilePhysicalStore\ncerco local por clave'}],
+e:[{f:'lb',t:'a'},{f:'lb',t:'b'},{f:'a',t:'db',l:'PDO',ly:-14},{f:'b',t:'db',l:'PDO',ly:10},{f:'b',t:'fs',l:'persiste',ly:-14},{f:'a',t:'b',l:'sin invalidación\ncompartida',d:1,lx:-80}]},
+L:[{r:'TU',s:'«Si mañana tengo 5.000 vendedores, ¿esto escala?»'},
+{r:'CA',s:'«La lectura está bien pensada para escalar. Pagina por llave primaria con keyset, no con OFFSET. El límite máximo es 100. Pide una fila de más para saber si hay otra página. Y no hay caché de filas que se desactualice.»'},
+{r:'CA',s:'«El cuidado está en lo que vive dentro de cada proceso: el catálogo, su generación y el secreto de los tokens. Si el balanceador manda la segunda página a otra instancia, el token de la primera no sirve. Y si el DBA cambia una tabla, hay que invalidar cada instancia; no hay coordinación entre ellas.»'},
+{r:'TU',s:'«¿Y el arranque?»'},
+{r:'CA',s:'«Observar el esquema cuesta consultas. Por eso existe el YAML físico persistido. Otro detalle: en la demo PHP, cada petición recompone el host y abre una conexión nueva. Para producción hay que componer una vez por proceso y usar un pool.»'}],
+f:[['src/Cds/CrudApiProfile.php','maxLimit ≤ 100'],['docs/sql-php-001.md','keyset, límite + 1 fila, tokens'],['docs/cds-read-003.md','sin caché distribuida; invalidación explícita'],['demo/crud.php:45','crudComposition() por petición']],
+dl:['Escala bien','Hay que diseñarlo','Sin resolver en las fuentes'],
+dx:['Paginación keyset por PK, con límite máximo de 100.','Núcleo sin estado global: varias instancias son posibles.','Catálogo inmutable: lecturas concurrentes sin bloqueos.'],
+di:['Afinidad de sesión o secreto compartido para los tokens de paginación.','Invalidar todas las instancias tras un DDL o un despliegue.','Componer el host una vez por proceso y usar un pool de conexiones.'],
+q:['No hay recarga en caliente ni coordinación de generaciones entre procesos.','No hay métricas de rendimiento publicadas en los repos.'],
+l:'Escala horizontalmente <b>si tratas cada instancia como dueña de su catálogo</b> y coordinas los cambios desde afuera.'};
+const X_MAN={t:'Mantenibilidad: qué ayuda y qué cuesta',c:'Calidad · Mantenibilidad',
+L:[{r:'TU',s:'«En dos años, ¿esto se puede mantener?»'},
+{r:'CA',s:'«Tiene muy buenas bases. El contrato está fijado por SHA, con fixtures que comparten todas las implementaciones. Los esquemas están versionados y son cerrados. Los catálogos son inmutables. Las dependencias son mínimas: en PHP solo symfony/yaml; en Java, Jackson y SnakeYAML. Y cada incremento deja su informe de evidencia.»'},
+{r:'CA',s:'«Agregar un recurso no exige programar un controlador ni una pantalla: lo que lo define se declara. Pero no es solo YAML. demo.customers entró con dos YAML, una línea de publicación, su tabla y su entrada en el registro de recursos del servidor, que es código. Y esa primera vez necesitó una pequeña corrección del motor.»'},
+{r:'TU',s:'«¿Y los riesgos?»'},
+{r:'CA',s:'«Tres. El contrato todavía cambia de forma incompatible: ARP-INTEGER-002 reemplazó tipos. Java va por detrás de PHP y no escribe datos. Y el historial muestra un solo autor: si esa persona no está, el conocimiento se va con ella. Nada está publicado en Composer, Maven ni npm.»'}],
+f:[['contract.ref · *.ref','SHA del contrato contra el que se prueba'],['docs/*-conformance.json','matrices de pruebas por incremento'],['composer.json · pom.xml','dependencias mínimas y fijadas'],['docs/integer-002.md','cambio incompatible documentado']],
+dl:['Lo que ayuda','Lo que cuesta','Riesgos abiertos'],
+dx:['Contrato neutral y fixtures compartidos.','Esquemas cerrados y versionados con apiVersion.','Recursos nuevos sin controladores: YAML, una entrada de registro y su tabla.','Evidencia escrita por incremento.'],
+di:['Mucha documentación que leer antes de cambiar algo.','Tres implementaciones que mantener alineadas.','Un formato de YAML más que aprender.'],
+q:['Contrato aún inestable (cambios incompatibles).','Un solo autor en el historial.','Java sin escrituras; sin versiones publicadas.'],
+l:'La arquitectura es mantenible por diseño. <b>El riesgo hoy es de proyecto, no de código.</b>'};
+const X_DRAW={t:'Cómo se dibuja una pantalla',c:'N3 · SPA (dibujo)',
+g:{a:'Flujo para dibujar una pantalla: el host entrega metadatos y registros, el adaptador los traduce, DocumentSession deriva contextos, aur-form ubica los campos, ThemeResolver elige el componente del tema y validateField valida en el navegador',
+b:[{x:200,y:10,w:750,h:420,l:'SPA Angular 22'}],n:[
+{id:'host',k:'con',x:20,y:40,w:150,t:'Host ARP',s:'metadata +\nregistros'},
+{id:'ad',k:'cmp',x:220,y:40,w:200,t:'Tu adaptador',kl:'Componente (tuyo)',s:'arp.metadata → AUR'},
+{id:'ses',k:'cmp',x:470,y:40,w:210,t:'DocumentSession',s:'+ bindDocumentEditor'},
+{id:'form',k:'cmp',x:730,y:40,w:200,t:'aur-form',s:'composeForm: pestañas,\nsecciones, grupos'},
+{id:'th',k:'cmp',x:730,y:300,w:200,t:'ThemeResolver',s:"resolve('field.STRING')"},
+{id:'tm',k:'con',x:470,y:300,w:210,t:'Paquete de tema',s:'11 campos +\nshell · nav · panel'},
+{id:'val',k:'cmp',x:220,y:300,w:200,t:'validateField',s:'validación local exacta'}],
+e:[{f:'host',t:'ad',l:'1 · REST/JSON',ly:-56},{f:'ad',t:'ses',l:'2 · definiciones',ly:-56},{f:'ses',t:'form',l:'3 · contexts',ly:-56},
+{f:'form',t:'th',l:'4 · por campo',lx:52},{f:'th',t:'tm',l:'5 · componente',ly:-56},{f:'ses',t:'val',l:'6 · valida'}]},
+T:[{kind:'editor',app:'VS Code',file:'src/app/arp/customer-screen.adapter.ts',branch:'ilustrativo',lang:'TypeScript',start:1,
+code:`+// Ilustrativo: este adaptador no existe en los repos
++const definition: FormDefinition = {
++  id: meta.target,
++  label: meta.label,
++  fields: meta.fields.map(f => ({
++    id: f.name,
++    path: [{ kind: 'property', name: f.name }],
++    artifact: \`field.\${f.type}\` as FieldArtifact,   // STRING → 'field.STRING'
++  })),
++  actions: meta.operations.includes('DELETE')
++    ? [{ id: 'delete', label: 'Eliminar', enabled: true }] : [],
++};
++
++const contexts: FormFieldContexts = Object.fromEntries(meta.fields.map(f => [f.name, {
++  id: f.name,
++  label: f.label,
++  value: record[f.name] ?? null,                      // texto exacto, nunca number
++  readOnly: mode === 'edit' && !f.operations.includes('UPDATE'),
++}]));`},
+{kind:'editor',app:'VS Code',file:'src/app/arp/customer-screen.component.html',branch:'ilustrativo',lang:'HTML',start:1,
+code:`+<aur-form [definition]="definition" [contexts]="contexts"
++          (fieldChange)="onChange($event)" (actionSelected)="onAction($event)" />`},
+{kind:'term',app:'Terminal',title:'instalar AUR en la aplicación (desde .tgz, no está en npm)',
+code:`# en el repo de AUR (todo en Docker)
+$ ./bin/pack                     # → artifacts/*.tgz
+# en tu app Angular 22
+$ npm install --strict-peer-deps \\
+    ./vendor/aur/alxarafe-ui-runtime-0.3.0-alpha.3.tgz \\
+    ./vendor/aur/alxarafe-ui-theme-default-0.1.0-alpha.3.tgz
+# app.config.ts → providers: [...provideThemeRuntime([DEFAULT_THEME])]
+# styles.css    → @import '@alxarafe/ui-theme-default/theme.css';`}],
+L:[{r:'TU',s:'«Dices que AUR dibuja formularios y grillas. ¿Con qué insumo? ¿Los saca solo de los metadatos?»'},
+{r:'CA',s:'«No solo. AUR recibe tres cosas: un FormDefinition con los campos y las acciones, un contexto por campo con el valor y si es de solo lectura, y opcionalmente un layout de pestañas, secciones y grupos. El puente desde arp.metadata/v1 es un adaptador que escribe tu equipo: no existe en ninguno de los repos.»'},
+{r:'CA',s:'«Con eso, composeForm ubica cada campo, y para cada uno ThemeResolver elige el componente del tema activo según su tipo: field.STRING, field.INTEGER… Si el tema no lo trae, usa el de default. Un tema cambia el aspecto, nunca la semántica: si cambias de tema mientras editas, no pierdes nada.»'},
+{r:'TU',s:'«¿Y las pestañas? ¿Vienen en los metadatos?»'},
+{r:'CA',s:'«No: arp.metadata/v1 no trae layout. Sin layout, AUR arma un formulario simple. La ganancia real está en escribir una sola pantalla genérica guiada por los metadatos; así, un recurso nuevo aparece sin otra pantalla. Esa pantalla genérica también es trabajo tuyo.»'}],
+f:[['projects/ui-runtime/src/form/form-definition.ts','FormDefinition, FormLayout, ValuePath'],['projects/ui-runtime/src/field-types/renderer-context.ts','FieldRendererContext: value, readOnly, feedback…'],['projects/ui-runtime/src/grid/grid-definition.ts','ListGridContext, DetailGridContext'],['projects/ui-runtime/src/theme/theme-definition.ts','14 piezas: shell, navigation, panel y 11 field.*'],['docs/es/inicio-rapido.md','compilar, instalar y configurar'],['docs/contracts/ui-runtime-v1.md','“los adaptadores traducen los metadatos”']],
+dl:['Lo pone AUR','Lo pones tú','Sin resolver en las fuentes'],
+dx:['Ubicar campos y acciones (composeForm).','Elegir el componente de cada campo según el tema.','Estado de edición exacto y validación local.','Grillas de lectura y editables, con sus eventos.'],
+di:['El adaptador arp.metadata/v1 → AUR.','La pantalla genérica, el layout y el cliente HTTP.','Autenticación, rutas y guardado con reconciliación.'],
+q:['No hay adaptador ARP ↔ AUR en ningún repo.','AUR es alpha (runtime 0.3.0-alpha.3) y exige Angular 22.','arp.metadata/v1 no describe layout.'],
+l:'AUR <b>dibuja</b>; tu aplicación <b>traduce, conecta y guarda</b>. El adaptador es la pieza que une los dos mundos.'};
+const X_NG={t:'¿Y cuando Google publica un Angular nuevo?',c:'Calidad · Evolución',
+g:{a:'Ruta para adoptar una versión mayor nueva de Angular: rama de actualización, verificación completa, ampliar el peer, publicar una alpha nueva e instalar en la aplicación; mientras tanto el peer actual frena la instalación',n:[
+{id:'ng',k:'ext',x:20,y:40,w:170,t:'Angular 23',kl:'Publicación externa',s:'nueva versión mayor'},
+{id:'br',k:'cmp',x:230,y:40,w:190,t:'Rama de actualización',s:'toolchain 22.2.5 → 23.x\nlockfile nuevo'},
+{id:'ck',k:'cmp',x:460,y:40,w:200,t:'./bin/check',s:'unitarias · APF · consumidores\naislados · Chromium'},
+{id:'pr',k:'cmp',x:700,y:40,w:240,t:'Ampliar el peer',s:'^22.0.0 → ^22 || ^23\n(con autorización explícita)'},
+{id:'rel',k:'con',x:700,y:300,w:240,t:'Nueva alpha de AUR',s:'runtime + 5 temas\n.tgz reproducibles'},
+{id:'app',k:'spa',x:460,y:300,w:200,t:'Tu aplicación',s:'npm install\n--strict-peer-deps'},
+{id:'gd',k:'ext',x:20,y:300,w:400,t:'Hoy: peer @angular/core ^22.0.0',kl:'Blindaje',s:'Angular 23 + AUR actual → la instalación falla\na propósito: error ruidoso, no silencioso'}],
+e:[{f:'ng',t:'br',l:'1',ly:-30},{f:'br',t:'ck',l:'2 · prueba',ly:-56},{f:'ck',t:'pr',l:'3 · verde',ly:-56},{f:'pr',t:'rel',l:'4 · publica',lx:56},{f:'rel',t:'app',l:'5 · instala',ly:-56},{f:'ng',t:'gd',l:'mientras tanto',d:1,lx:58}]},
+T:[{kind:'editor',app:'VS Code',file:'projects/ui-runtime/package.json',branch:'ilustrativo: rama de actualización',lang:'JSON',start:1,
+code:` {
+   "name": "@alxarafe/ui-runtime",
+-  "version": "0.3.0-alpha.3",
++  "version": "0.4.0-alpha.1",
+   "peerDependencies": {
+-    "@angular/core": "^22.0.0"
++    "@angular/core": "^22.0.0 || ^23.0.0"
+   },
+   "dependencies": { "tslib": "^2.8.1" }
+ }`},
+{kind:'term',app:'Terminal',title:'lo que pasa hoy si tu app sube a Angular 23 sin esperar a AUR (salida ilustrativa)',
+code:`$ npm install --strict-peer-deps ./vendor/aur/alxarafe-ui-runtime-0.3.0-alpha.3.tgz
+npm error code ERESOLVE
+npm error Could not resolve dependency:
+npm error peer @angular/core@"^22.0.0" from @alxarafe/ui-runtime@0.3.0-alpha.3
+npm error Found: @angular/core@23.0.0
+# No se usa --force ni --legacy-peer-deps: la regla del repo lo prohíbe.`}],
+L:[{r:'TU',s:'«¿Qué consideraciones hay cuando Google publica una versión nueva de Angular? ¿Cómo te blindas?»'},
+{r:'CA',s:'«Primero, el ritmo. La política documentada de Angular es una versión mayor cada seis meses, con 18 meses de soporte: seis activos y doce de LTS. Hay reportes de que desde la 23 el ciclo pasaría a doce meses, pero no lo he confirmado en la documentación oficial. Según endoflife.date, Angular 22 salió el 3 de junio de 2026, con soporte activo hasta junio de 2027 y LTS hasta junio de 2028. O sea: esto te va a pasar todos los años.»'},
+{r:'CA',s:'«Segundo, el blindaje, en capas. Angular es peer, no dependencia: hay una sola copia y la elige tu aplicación. El peer ^22.0.0 hace que, con Angular 23, la instalación falle en voz alta en vez de romperse en silencio en producción. Los paquetes se compilan en modo parcial, el formato APF para bibliotecas: el compilador de tu app termina el trabajo. Y la cadena de herramientas está congelada: Angular 22.2.5, TypeScript 6.0.2, Node y Playwright fijados por digest. Actualizar es una decisión, no un accidente.»'},
+{r:'CA',s:'«Tercero, la superficie. Tu app solo puede usar lo que exporta public-api.ts, nunca rutas internas, y ningún tema depende del DOM privado de otro. Lo que puede romper una versión de Angular queda acotado a esa API pública. Y lo más importante: las reglas de negocio no viven en Angular. Están en el YAML y en el servidor, así que actualizar Angular no toca ninguna regla.»'},
+{r:'TU',s:'«¿Y el proceso cuando llega la 23?»'},
+{r:'CA',s:'«Una rama de actualización. Se sube la cadena de herramientas, se corre ./bin/check completo, que instala los .tgz en consumidores aislados con caché limpia, compila con Angular y prueba en Chromium. Si queda en verde, se amplía el peer y se publica una alpha nueva. Cambiar versiones y peers necesita una autorización aparte, porque así lo exige el AGENTS.md. El riesgo real: hoy solo Angular 22 está certificado, y AUR depende de una sola persona. Si AUR no avanza, tu app queda atada a la 22 hasta que la actualices tú: es Apache-2.0, puedes hacerlo.»'}],
+f:[['projects/ui-runtime/package.json','peer @angular/core ^22.0.0; solo tslib como dependencia'],['docs/contracts/package-versioning.md','“no additional Angular versions are certified”'],['packages/*/tsconfig.lib.json','compilationMode: partial'],['bin/run','node:24.22.2 y Playwright 1.58.2 fijados por digest'],['scripts/distribution-compatibility.mjs','matriz real de instalación en consumidores'],['AGENTS.md','versiones, peers y lockfiles: autorización aparte'],['endoflife.date/angular · angular.love','fechas y posible cambio de ciclo (terceros)']],
+dl:['Blindaje que ya existe','Lo que haces tú en cada versión','Riesgos abiertos'],
+dx:['Angular como peer: una sola copia, la elige tu app.','Peer acotado (^22): falla al instalar, no en producción.','Compilación parcial (APF) para bibliotecas.','Toolchain, Node y navegador fijados; lockfile.','API pública pequeña; reglas de negocio fuera de Angular.'],
+di:['Planificar una ventana de actualización por cada versión mayor.','Probar tu adaptador y tu pantalla genérica contra la AUR nueva.','No usar --force ni --legacy-peer-deps para “salir del paso”.','Mantener el adaptador delgado: es tu único acople con AUR.'],
+q:['Solo Angular 22 está certificado.','AUR es alpha, sin versiones publicadas y con un solo autor.','El cambio de ciclo de Angular después de la 22 no está confirmado en la documentación oficial.'],
+l:'No se puede evitar que Angular cambie. Lo que sí se puede es que <b>el cambio se note al instalar y no toque las reglas de negocio</b>.'};
+const X_CRUD={t:'¿Esto es solo para CRUDs?',c:'Alcance',
+g:{a:'Árbol de decisión: si el requisito trabaja filas de una sola tabla con reglas por campo, encaja en ARP hoy; una regla entre campos encaja a medias; cabecera con líneas, flujos o totales no encaja en el backend',n:[
+{id:'q1',k:'cmp',x:20,y:40,w:270,t:'¿Filas de UNA tabla?',kl:'Pregunta 1',s:'alta · consulta · edición · baja'},
+{id:'q2',k:'cmp',x:350,y:40,w:270,t:'¿Reglas por campo?',kl:'Pregunta 2',s:'tipo · rango · longitud · patrón'},
+{id:'ok',k:'con',x:680,y:40,w:260,t:'ARP hoy',kl:'Encaja',s:'YAML + authorizer\n+ pantalla genérica'},
+{id:'w1',k:'ext',x:350,y:300,w:270,t:'Regla entre campos o estados',kl:'Encaja a medias',s:'código propio o esperar\nal motor (ciclo largo)'},
+{id:'no',k:'ext',x:20,y:300,w:270,t:'Cabecera + líneas, flujos, totales',kl:'No encaja en el backend',s:'servicio propio;\nAUR sí dibuja la pantalla'}],
+e:[{f:'q1',t:'q2',l:'sí',ly:-56},{f:'q2',t:'ok',l:'sí',ly:-56},{f:'q2',t:'w1',l:'no',lx:30},{f:'q1',t:'no',l:'no',lx:30}]},
+L:[{r:'TU',s:'«Después de todo esto, ¿la solución es mayoritariamente para CRUDs?»'},
+{r:'CA',s:'«Hoy, sí. Las operaciones que existen son cinco: LIST, GET, CREATE, UPDATE y DELETE. No hay “aprobar” ni “facturar”. Un destino es una sola entidad, sin joins ni agregados, y las reglas que se declaran son de valor de campo. Además, la escritura es estrecha a propósito: llave primaria de una columna, campos INTEGER, STRING o TEXT, y nada de escrituras compuestas ni identidades generadas.»'},
+{r:'TU',s:'«¿Entonces no sirve para un pedido con sus líneas?»'},
+{r:'CA',s:'«El backend ARP, todavía no. Pero mira las señales. AUR ya trae documentos complejos: cabecera y líneas, reordenar filas y guardar el borrador completo con expectedVersion. Y el contrato tiene especificados servicios, SERVICES-001 y 002, que nadie implementó aún. La base va primero: tipos exactos, catálogo, permisos, CRUD seguro. Lo demás viene después, si viene.»'},
+{r:'CA',s:'«Donde rinde hoy es en los maestros: clientes, productos, zonas, parámetros. En un ERP son decenas de pantallas casi iguales, y aquí se vuelven YAML, una política y una pantalla genérica. Las transacciones de negocio van en servicios propios junto al host. Y ojo con el nombre: esto saca del código las reglas de datos y de exposición, no las de proceso. No es un motor de reglas como Drools.»'}],
+f:[['src/Cds/schemas/projection.schema.json','operations: enum de 5 operaciones CRUD'],['src/Cds/CrudApiProfile.php','escritura: PK de una columna; INTEGER, STRING, TEXT'],['README.md','“generated identities and compound writes remain disabled”'],['docs/crud-001b.md','SERVICES-001/002: sin implementación general'],['docs/contracts/ui-runtime-v1.md','Complex documents: cabecera y líneas en AUR']],
+dl:['Lo que cubre hoy','Lo que va en código propio','Señales de que irá más allá'],
+dx:['Maestros y catálogos de una tabla.','Validación exacta por campo.','Permisos por operación, campo y fila.','Pantallas genéricas guiadas por metadatos.'],
+di:['Pedidos con líneas y escrituras compuestas.','Flujos, estados y aprobaciones.','Cálculos y totales.','Reglas entre campos.','Reportes e integraciones.'],
+q:['SERVICES-001/002: especificado en el contrato, no implementado.','AUR ya soporta documentos complejos sin un backend ARP que los respalde.','El nombre “reglas de negocio” puede crear la expectativa de un BRMS.'],
+l:'Hoy es un <b>CRUD de maestros guiado por metadatos</b>, muy bien hecho. Las reglas de proceso siguen en código.'};
+const X_DATA={t:'¿Es una solución data-centric?',c:'Alcance',
+g:{a:'El centro del sistema es la definición de los datos: diccionario, lógico y proyección más el físico observado; de ahí se derivan la API genérica, la pantalla y la validación. La política de acceso es código que recorta, y los procesos de negocio quedan fuera del motor',
+b:[{x:20,y:14,w:300,h:412,l:'Centro: definición de los datos'}],n:[
+{id:'d',k:'con',x:40,y:50,w:260,h:110,t:'Diccionario + lógico\n+ proyección',kl:'YAML versionado',s:'reglas de valor por campo'},
+{id:'f',k:'ext',x:40,y:250,w:260,h:100,t:'Físico',kl:'Observado de la BD',s:'tipos · nulabilidad · PK · FK'},
+{id:'ui',k:'spa',x:420,y:20,w:220,t:'Pantalla derivada',s:'vía adaptador'},
+{id:'api',k:'con',x:420,y:170,w:220,t:'API genérica CRUD',s:'targets · metadata · invoke'},
+{id:'val',k:'cmp',x:420,y:320,w:220,t:'Validación exacta',s:'servidor y navegador'},
+{id:'pol',k:'ext',x:720,y:60,w:220,t:'Política de acceso',kl:'Código del servidor',s:'recorta lo expuesto'},
+{id:'proc',k:'ext',x:720,y:300,w:220,t:'Procesos de negocio',kl:'Fuera del motor',s:'servicios propios'}],
+e:[{f:'d',t:'ui'},{f:'d',t:'api'},{f:'f',t:'api'},{f:'d',t:'val'},{f:'pol',t:'api',l:'recorta',d:1},{f:'proc',t:'api',l:'fuera del motor',d:1}]},
+T:[{kind:'notes',app:'Resumen',title:'Qué se deriva de la definición de los datos',
+m:[['Modelo físico','Se observa de la base de datos: tipos, nulabilidad, PK, índices, FK.'],['Reglas','Restricciones sobre el valor de cada campo: tipo, rango, longitud, patrón, precisión.'],['API','Genérica: targets, metadata e invoke sobre entidades. No hay endpoints con verbos de negocio.'],['Operaciones','Las cinco de CRUD sobre filas.'],['Pantalla','Se dibuja a partir de los metadatos de los campos, con el adaptador.'],['Permisos','Se expresan sobre datos: qué campos se ven, cuáles se escriben y qué filas (equalities).']]}],
+L:[{r:'TU',s:'«Entonces, ¿es verdadero o falso afirmar que es una solución data-centric?»'},
+{r:'CA',s:'«Verdadero, con un matiz importante. Es data-centric en el sentido de que todo gira alrededor de la definición de los datos: el físico se observa de la base, las reglas son restricciones sobre el valor de cada campo, la API es genérica sobre entidades, las operaciones son CRUD, la pantalla se dibuja desde los metadatos y hasta los permisos se expresan sobre datos: campos visibles, campos escribibles y filas. El centro de gravedad es qué datos hay y qué valores son válidos, no qué hace el negocio con ellos.»'},
+{r:'TU',s:'«¿Y cuál es el matiz?»'},
+{r:'CA',s:'«Tres cosas que no es. No es database-centric: no pone lógica en la base, ni procedimientos, ni triggers, ni CHECK como fuente de reglas; las reglas viven en YAML fuera de la base, y la base solo se observa para no prometer lo que no cabe. No es schema-first puro: la capa lógica puede restringir más que la columna, la proyección decide qué se expone y una columna nueva no aparece en la API hasta que alguien la declara; es más exacto decir que es guiado por metadatos. Y no es domain-centric ni process-centric: no modela agregados con invariantes, estados ni flujos. Por eso las transacciones de negocio van en servicios propios.»'},
+{r:'CA',s:'«Hay una excepción deliberada dentro de lo data-centric: la política de autorización es código, no datos. Publicar no es autorizar. Si me pides la frase precisa: es una solución data-centric guiada por metadatos, donde las reglas de datos viven en YAML versionado, separado del código y de la base de datos; la política va en código del servidor y los procesos quedan fuera del motor.»'}],
+f:[['src/Cds/schemas/physical.schema.json','arp.physical/v1: lo que se observa de la BD'],['src/Cds/schemas/logical.schema.json','restricciones por campo'],['demo/crud.php','rutas genéricas: targets, metadata, invoke'],['src/Cds/CrudApiProfile.php','permisos por campo y filtro por fila'],['README_es.md','“Publicar no concede capacidades ni permisos”']],
+dl:['Por qué es data-centric','Lo que no es','Excepciones deliberadas'],
+dx:['El físico se observa de la base de datos.','Las reglas son restricciones de valor por campo.','La API y las operaciones son genéricas sobre entidades (CRUD).','La pantalla y los permisos se derivan de los datos.'],
+di:['No es database-centric: no hay lógica en la base de datos.','No es schema-first puro: el lógico restringe y la proyección decide qué se expone.','No es domain-centric ni process-centric: sin agregados, estados ni flujos.'],
+q:['La política de autorización es código del servidor, no datos.','Los procesos de negocio quedan fuera del motor, en servicios propios.'],
+l:'La frase precisa: <b>data-centric guiada por metadatos</b>. Las reglas de datos van en YAML, la política en código y los procesos fuera del motor.'};
+const X_RULES={t:'¿Reglas de negocio o reglas de datos?',c:'Alcance',
+g:{a:'Árbol para clasificar una regla de negocio: si se decide mirando un solo valor de un campo, es una regla de datos que ARP ejecuta desde el YAML; si trata de quién puede ver o tocar qué, es política de acceso en el authorizer; si no, es lógica de negocio fuera de ARP',n:[
+{id:'a',k:'sis',x:20,y:176,w:170,t:'Regla de negocio'},
+{id:'b',k:'cmp',x:250,y:40,w:280,t:'¿UN solo valor de UN campo?',kl:'Pregunta 1'},
+{id:'c',k:'con',x:620,y:40,w:320,t:'Regla de datos',kl:'ARP la ejecuta',s:'YAML: diccionario y lógico'},
+{id:'d',k:'cmp',x:250,y:300,w:280,t:'¿QUIÉN puede ver o tocar qué?',kl:'Pregunta 2'},
+{id:'e',k:'con',x:620,y:220,w:320,t:'Política de acceso',kl:'ARP la ejecuta, en código',s:'authorizer del servidor'},
+{id:'f',k:'ext',x:620,y:340,w:320,h:90,t:'Lógica de negocio',kl:'Fuera de ARP',s:'relaciones, cálculos, estados, flujos\n→ servicios propios'}],
+e:[{f:'a',t:'b'},{f:'b',t:'c',l:'sí',ly:-16},{f:'b',t:'d',l:'no',lx:26},{f:'d',t:'e',l:'sí',ly:-14},{f:'d',t:'f',l:'no',ly:16}]},
+T:[{kind:'table',app:'Clasificación',title:'Qué tipos de regla de negocio cubre ARP',
+h:['Tipo de regla','Ejemplo','¿ARP la ejecuta?','Dónde vive'],
+r:[['Restricción de un campo','descuento entre 0 y 30, máximo 100 caracteres','✅ Sí','YAML (diccionario y lógico)'],
+['Exposición','qué campos y operaciones salen por la API','✅ Sí','YAML (proyección y publicación)'],
+['Acceso','el vendedor solo ve su zona; solo el supervisor elimina','✅ Sí, en código','authorizer del servidor'],
+['Restricción entre campos','si es empresa, el NIT es obligatorio','❌ No','código propio'],
+['Cálculo o derivación','total = Σ líneas + impuestos','❌ No','código propio'],
+['Inferencia','si compra más de X al año, es cliente VIP','❌ No','código propio'],
+['Disparador','al aprobar, avisar a bodega','❌ No','código propio'],
+['Flujo o estados','borrador → aprobado → facturado','❌ No','código propio']]}],
+L:[{r:'TU',s:'«O sea, ¿esto no ejecuta reglas de negocio sino reglas de datos?»'},
+{r:'CA',s:'«Casi. Ejecuta reglas de negocio, pero solo las que se pueden expresar como restricciones sobre el valor de un dato. Y muchas reglas de negocio son eso: el código de producto tiene entre 1 y 12 caracteres, la calificación va de 0 a 10, el descuento es un decimal con dos decimales entre 0 y 30, el nombre es obligatorio. Las decide el negocio y ARP las ejecuta igual en el servidor y en el navegador.»'},
+{r:'TU',s:'«¿Y cómo sé si una regla entra?»'},
+{r:'CA',s:'«Con dos preguntas. ¿Se decide mirando un solo valor de un solo campo? Entonces es una regla de datos y va en el YAML. ¿Trata de quién puede ver o tocar qué filas y campos? Es política de acceso y va en el authorizer, que es código. Si no es ninguna de las dos, es lógica de negocio: relaciones entre campos, cálculos, estados o flujos. Eso va en servicios propios.»'},
+{r:'CA',s:'«La frase justa: ARP ejecuta las reglas de negocio que son reglas de datos, más la política de acceso; no ejecuta lógica de negocio. Cubre la parte más numerosa y repetitiva, las validaciones de maestros, no la que da diferenciación. Y vigila la primera frontera: la regla entre campos, como la del NIT, todavía no existe en el contrato. Si tu caso tiene muchas, ARP te cubrirá menos de lo que su nombre sugiere.»'}],
+f:[['src/Cds/schemas/logical.schema.json','constraints: solo por campo'],['src/Cds/schemas/projection.schema.json · publications.schema.json','exposición'],['demo/crud-composition.php:64','authorizer: política de acceso en código'],['Obra 1 · «La regla que ARP no ejecuta»','la regla entre campos que no cabe en el YAML']],
+dl:['Lo que ARP ejecuta','Lo que queda en código propio','La frontera a vigilar'],
+dx:['Restricciones de valor por campo.','Exposición de campos y operaciones.','Política de acceso (en el authorizer).'],
+di:['Reglas entre campos.','Cálculos, derivaciones e inferencias.','Disparadores, estados y flujos.'],
+q:['La regla entre campos es la primera capacidad que falta en el contrato.','El nombre “reglas de negocio fuera del código” solo es exacto para una parte de las reglas.'],
+l:'ARP ejecuta <b>las reglas de negocio que son reglas de datos</b>, más la política de acceso. La lógica de negocio sigue en código.'};
+const X_GESTA={t:'Cómo se gesta el YAML, y dónde empieza la política',rk:['dat','acc'],c:'N3 · Políticas',
+g:{a:'Capas anidadas: el físico observado contiene al lógico, que contiene a la proyección, que contiene a la publicación, que contiene a la política en código; dentro quedan las operaciones efectivas del vendedor. Cada capa solo puede recortar a la que la contiene',
+b:[{x:10,y:10,w:940,h:420,l:'1 · Físico (observado): todo lo que existe en la tabla'},{x:50,y:30,w:860,h:360,l:'2 · Lógico (YAML): qué significa cada campo y qué valores valen'},{x:90,y:50,w:780,h:300,l:'3 · Proyección (YAML): qué campos y operaciones se pueden exponer'},{x:130,y:70,w:700,h:240,l:'4 · Publicación (YAML): qué destino sale por la API'},{x:170,y:90,w:620,h:180,l:'5 · Política (código): qué puede ESTE usuario, sobre qué filas'}],n:[
+{id:'ef',k:'con',x:250,y:110,w:460,h:104,t:'Operaciones efectivas: vendedor NORTE',kl:'Resultado',s:'LIST · GET · CREATE · UPDATE (sin DELETE)\nfilas con zone = NORTE · zone sin UPDATE'}],e:[]},
+T:[{kind:'editor',app:'VS Code',file:'physical/demo.customers.yaml (observado; ilustrativo)',branch:'generado por el proveedor · no se edita a mano',lang:'YAML',start:1,
+code:` apiVersion: arp.physical/v1
+ id: demo.customers
+ kind: table
+ source: { provider: primary, dialect: mariadb, name: customers }
+ columns:
+   - { name: id,   nativeType: int(11),      scalarType: INTEGER, nullable: false, ordinal: 1 }
+   - { name: name, nativeType: varchar(100), scalarType: STRING,  nullable: false, ordinal: 2,
+       characterLength: { value: 100, unit: CHARACTERS } }
+   - { name: zone, nativeType: varchar(20),  scalarType: STRING,  nullable: false, ordinal: 3,
+       characterLength: { value: 20, unit: CHARACTERS } }
+ primaryKey: [id]`},
+{kind:'term',app:'Terminal',title:'load() en local, mientras se escribe el YAML (códigos reales del resolver)',
+code:`# intento 1 · en customers.yaml escribí "zona" en vez de "zone"
+load() → CDS_READ_UNKNOWN_FIELD            el lógico cita una columna que no existe
+# intento 2 · maximumLength: 30 sobre una columna VARCHAR(20)
+load() → CDS_READ_DOMAIN_NOT_REPRESENTABLE  promete más de lo que cabe
+# intento 3 · "maximumlength" en minúscula
+load() → CDS_READ_SCHEMA_INVALID           esquema cerrado: clave desconocida
+# intento 4 · la proyección pide un campo "region" que el modelo no tiene
+load() → CDS_READ_FIELD_NOT_EXPOSED
+# intento 5
+load() → OK · generación nueva publicada`},
+{kind:'table',app:'Resumen',title:'Quién decide qué, y quién puede ampliar a quién',
+h:['Capa','Pregunta que responde','Quién la escribe','¿Puede ampliar a la anterior?'],
+r:[['Físico','¿Qué existe y cuánto cabe?','la BD (se observa)','—'],
+['Lógico','¿Qué significa y qué valores valen?','analista, en YAML','No: solo restringe al físico'],
+['Proyección','¿Qué campos y operaciones se pueden exponer?','analista, en YAML','No: una derivada no amplía'],
+['Publicación','¿Qué destino sale por la API?','analista y arquitectura, en YAML','No: solo recorta'],
+['Política','¿Qué puede ESTE usuario, sobre qué filas?','backend, en código (authorizer)','No: solo recorta lo publicado'],
+['Capacidad técnica','¿El proveedor lo puede hacer de verdad?','el motor (sonda sin DML)','No']]}],
+L:[{r:'TU',s:'«¿Cómo se gesta el YAML? ¿Y es eso lo que llaman la política? Porque la proyección ya dice qué operaciones hay.»'},
+{r:'CA',s:'«No, y es la confusión más común. El YAML dibuja el techo para todos; la política es código, el authorizer, y decide debajo de ese techo qué puede cada usuario.»'},
+{r:'CA',s:'«El YAML no se escribe desde una hoja en blanco. Se parte de lo que el proveedor observó de la tabla: el físico. Esa es la verdad de qué existe y cuánto cabe, y no se edita a mano. Después, capa por capa, solo se restringe. El lógico da significado y límites, nunca más que la columna. La proyección elige campos y declara operaciones. La publicación decide qué sale por la API.»'},
+{r:'CA',s:'«Y se gesta en un ciclo corto: escribes, corres load() en local, y el motor te frena con un código exacto. Una columna mal escrita, un límite mayor que la columna, una clave desconocida o un campo que el modelo no tiene. Todo antes del PR.»'},
+{r:'TU',s:'«Entonces, ¿mi authorizer podría dar DELETE aunque la proyección no lo declare?»'},
+{r:'CA',s:'«No. Y al revés tampoco: aunque el YAML declare DELETE, tu código se lo puede quitar a un rol. Ninguna capa amplía a otra, y al final el motor cruza todo con lo que el proveedor puede hacer de verdad. La regla práctica: si una restricción vale para todos, va en el YAML; si depende de quién la pide, va en la política.»'}],
+dx:['Si una restricción vale para todos, va en el YAML (proyección o publicación); si depende de quién la pide, va en la política (código).','Cada capa solo puede recortar a la que la contiene.','El YAML se valida con load() contra la base real antes del PR.'],
+di:['La proyección declara las cinco operaciones aunque el vendedor tendrá cuatro: el recorte por rol es de la política.','El físico observado manda sobre la capacidad: el YAML nunca promete más que la columna.'],
+q:['¿Quién aprueba cambios en publications.yaml: el analista o arquitectura?','¿Conviene guardar el físico observado en el repo, para ver los cambios de esquema en el PR?'],
+l:'El YAML dibuja el <b>techo</b> para todos; la política decide, <b>debajo de ese techo</b>, qué puede cada usuario. Ninguna capa puede ampliar a otra.'};
+const X_FORM={t:'Ejemplo: el formulario de clientes, sin reglas en Angular',rk:['pre','dat'],c:'N3 · SPA (ejemplo)',
+g:{a:'Proceso de renderización del formulario de clientes: la SPA pide los metadatos, el adaptador genérico los traduce, aur-form ubica los campos, ThemeResolver elige el componente de cada tipo, validateField valida en el navegador con las restricciones recibidas y al guardar el servidor revalida y autoriza',n:[
+{id:'m',k:'con',x:20,y:40,w:200,t:'1 · GET /metadata',kl:'Host ARP',s:'name: máx. 100\nzone: LIST GET CREATE'},
+{id:'ad',k:'cmp',x:260,y:40,w:200,t:'2 · Adaptador',kl:'Genérico',s:'sin nombres\nde entidad'},
+{id:'fd',k:'cmp',x:500,y:40,w:200,t:'3 · Definición',kl:'Datos, no código',s:"field.STRING ·\nzone readOnly: true"},
+{id:'af',k:'cmp',x:740,y:40,w:200,t:'4 · aur-form',kl:'composeForm',s:'formulario simple\n(sin layout)'},
+{id:'th',k:'cmp',x:740,y:300,w:200,t:'5 · ThemeResolver',s:'field.STRING →\ncomponente del tema'},
+{id:'vf',k:'cmp',x:500,y:300,w:200,t:'6 · validateField',kl:'En el navegador',s:'101 caracteres →\nerror local'},
+{id:'iv',k:'con',x:260,y:300,w:200,t:'7 · POST invoke',kl:'Host ARP',s:'revalida y\nautoriza'}],
+e:[{f:'m',t:'ad',l:'JSON',ly:-56},{f:'ad',t:'fd',l:'traduce',ly:-56},{f:'fd',t:'af',l:'entrega',ly:-56},{f:'af',t:'th',l:'por campo',lx:50},{f:'th',t:'vf',l:'usuario edita',ly:-56},{f:'vf',t:'iv',l:'guardar',ly:-56}]},
+T:[{kind:'term',app:'Chrome DevTools · Network',title:'1 · GET metadata?target=demo.customers (vendedor NORTE)',
+code:`{ "apiVersion": "arp.metadata/v1", "target": "demo.customers",
+  "operations": ["LIST","GET","CREATE","UPDATE"],
+  "identity": { "kind": "components", "fields": ["id"] },
+  "fields": [
+    { "name": "id",   "label": "ID",     "type": "INTEGER", "key": true,  "nullable": false,
+      "constraints": {}, "requiredOnCreate": true, "operations": ["LIST","GET","CREATE"] },
+    { "name": "name", "label": "Nombre", "type": "STRING",  "key": false, "nullable": false,
+      "constraints": { "maximumLength": 100 }, "requiredOnCreate": true,
+      "operations": ["LIST","GET","CREATE","UPDATE"] },
+    { "name": "zone", "label": "Zona",   "type": "STRING",  "key": false, "nullable": false,
+      "constraints": { "maximumLength": 20 }, "requiredOnCreate": true,
+      "operations": ["LIST","GET","CREATE"] } ], … }`},
+{kind:'editor',app:'VS Code',file:'src/app/arp/arp-form.adapter.ts',branch:'feature/VEN-230-zona',lang:'TypeScript',start:1,
+code:`+// 2-3 · Genérico: no conoce “clientes” ni “zona”. Sirve para cualquier destino.
++export function toAur(meta: ArpMetadata, record: ArpRecord, mode: 'create' | 'edit') {
++  const op = mode === 'create' ? 'CREATE' : 'UPDATE';
++  const definition: FormDefinition = {
++    id: meta.target, label: meta.label,
++    fields: meta.fields.map(f => ({ id: f.name,
++      path: [{ kind: 'property', name: f.name }],
++      artifact: \`field.\${f.type}\` as FieldArtifact })),
++    actions: [{ id: 'save', label: 'Guardar', enabled: true },
++      ...(meta.operations.includes('DELETE')
++        ? [{ id: 'delete', label: 'Eliminar', enabled: true }] : [])],
++  };
++  const contexts = Object.fromEntries(meta.fields.map(f => [f.name, {
++    id: f.name, label: f.label, value: record[f.name] ?? null,
++    readOnly: !f.operations.includes(op),        // la política llega como dato
++  }]));
++  const rules = Object.fromEntries(meta.fields.map(f => [f.name, {
++    type: f.type, required: mode === 'create' && f.requiredOnCreate,
++    nullable: f.nullable, constraints: f.constraints,   // la regla llega como dato
++  }]));
++  return { definition, contexts, rules };   // 6 · rules alimenta validateField
++}`},
+{kind:'form',app:'SPA · integración',title:'5 · Cliente 1032 · vista del vendedor NORTE (editar)',
+f:[['ID','1032','🔒 llave'],['Nombre','Distribuidora Andina S.A.S.','27 / 100'],['Zona','NORTE','🔒 solo lectura']],
+actions:['Guardar'],note:'Sin Eliminar: DELETE no vino en operations. Zona bloqueada: UPDATE no vino en sus operations.'},
+{kind:'form',app:'SPA · integración',title:'5 · El mismo cliente · vista del supervisor (editar)',
+f:[['ID','1032','🔒 llave'],['Nombre','Distribuidora Andina S.A.S.','27 / 100'],['Zona','NORTE','editable · máx. 20']],
+actions:['Guardar','Eliminar'],note:'Mismo componente, mismo código. Cambiaron solo los metadatos que recibió.'}],
+L:[{r:'TU',s:'«Si las reglas no están en Angular, ¿cómo sabe el formulario que el nombre tiene máximo 100, que la zona es de solo lectura y que no hay Eliminar?»'},
+{r:'CA',s:'«Porque le llegan como datos. Al abrir la pantalla, la SPA pide /metadata, y el servidor ya responde recortado para ese usuario. El límite de 100 viene en constraints; que la zona no se edita viene en las operations del campo; que no hay Eliminar, en las operations del destino.»'},
+{r:'CA',s:'«El adaptador es genérico: no dice “clientes” ni “zona” en ninguna parte. Traduce cada campo a tres cosas para AUR: la definición, con su tipo field.STRING o field.INTEGER; el contexto, con el valor y si es de solo lectura; y la regla de validación, con las mismas restricciones que mandó el servidor.»'},
+{r:'CA',s:'«Con eso, aur-form ubica los campos. Como los metadatos no traen layout, sale un formulario simple. Para cada campo, el tema elige el componente según su tipo, y validateField avisa antes de guardar si escribes 101 caracteres. Las etiquetas, Nombre y Zona, salen del label en el YAML: también son metadatos.»'},
+{r:'TU',s:'«¿Y si alguien se salta el navegador?»'},
+{r:'CA',s:'«Da igual: al guardar, el servidor valida otra vez y pasa por el authorizer. La validación del navegador es para la experiencia; la del servidor es la autoridad. Las dos leen la misma regla. Mira los dos formularios: mismo componente, mismo código, distinta pantalla para cada rol.»'}],
+dx:['Un solo adaptador genérico para todos los destinos: cero reglas escritas en Angular.','Las restricciones y las operations llegan como datos y alimentan validateField y readOnly.','Las etiquetas se agregan como label en customers.yaml.'],
+di:['Sin layout en los metadatos, se acepta el formulario simple que arma AUR.','Los mensajes de error del servidor se muestran tal cual llegan.'],
+q:['¿Dónde se define el layout (pestañas, secciones) si un formulario lo necesita?','¿Cómo se traducen las etiquetas a otros idiomas?'],
+l:'El formulario no contiene reglas: <b>contiene un intérprete</b>. La regla viaja como dato desde el YAML, y el mismo código dibuja una pantalla distinta para cada rol.'};
+const S2=[
+{t:'El sistema en una frase',c:'N1 · Contexto',
+g:{a:'C4 nivel 1: tres personas usan la aplicación basada en ARP, que observa y consulta una base de datos relacional y se certifica contra arp-contract',n:[
+{id:'p1',k:'per',x:30,y:30,w:200,t:'Usuario de negocio',s:'registra y consulta datos'},
+{id:'p2',k:'per',x:30,y:175,w:200,t:'Autor de metadatos',s:'analista o desarrollo'},
+{id:'p3',k:'per',x:30,y:320,w:200,t:'Operación',s:'despliega y reinicia'},
+{id:'s',k:'sis',x:370,y:160,w:230,h:110,t:'Aplicación basada en ARP',s:'reglas en YAML +\nmotor genérico'},
+{id:'e1',k:'ext',x:720,y:56,w:220,h:104,t:'BD relacional',s:'lectura: 4 motores\nescritura: solo MariaDB (PHP)'},
+{id:'e2',k:'ext',x:720,y:290,w:220,t:'arp-contract',s:'esquemas + fixtures'}],
+e:[{f:'p1',t:'s',l:'usa · HTTP/JSON',ly:-12},{f:'p2',t:'s',l:'edita YAML en git',ly:-10},{f:'p3',t:'s',l:'despliega',ly:8},
+{f:'s',t:'e1',l:'observa el esquema ·\nSQL parametrizado',ly:-14},{f:'e2',t:'s',l:'especifica y certifica\n(en desarrollo)',d:1,ly:16}]},
+L:[{r:'TU',s:'«Antes de ver código: ¿qué es este sistema y con quién habla?»'},
+{r:'CA',s:'«Es una aplicación donde las reglas de datos no viven en el código ni en la base de datos: viven en archivos YAML versionados, y un motor genérico las ejecuta. Alrededor hay tres tipos de personas: quien la usa, quien escribe las reglas y quien la opera.»',d:'Señala el sistema azul del centro.'},
+{r:'TU',s:'«¿La base de datos no es parte del sistema?»'},
+{r:'CA',s:'«La tratamos como externa. El motor la observa para saber qué cabe en cada columna, pero no le pertenece; por eso hay un adaptador por motor de base de datos. Para leer hay cuatro: MariaDB, MySQL, PostgreSQL y SQL Server. Para escribir, por ahora, solo MariaDB y solo en PHP. Y arp-contract no corre en producción: es la especificación con la que se certifica cada implementación. Por eso su flecha es punteada.»'}],
+f:[['arp-contract (fijado en contract.ref)','esquemas y fixtures esperados'],['arp-php/providers/{mariadb,mysql,postgresql,sqlserver}','observación y lectura en los cuatro; escritura solo con MariaDbRecordWriter'],['arp-java/providers/{mysql,postgresql,sqlserver}','observación y lectura (MySQL y MariaDB en mysql/); sin escritura'],['providers/sql','base común de los adaptadores SQL']],
+l:'El nivel 1 responde <b>quién y con qué</b>, no cómo.'},
+{t:'Qué se despliega',c:'N2 · Contenedores',
+g:{a:'C4 nivel 2: SPA Angular con AUR, host ARP, metadatos YAML, registro de recursos, base de datos y YAML físico opcional',
+b:[{x:205,y:14,w:560,h:412,l:'Aplicación basada en ARP'}],n:[
+{id:'u',k:'per',x:20,y:170,w:160,t:'Usuario',s:'navegador'},
+{id:'spa',k:'spa',x:230,y:36,w:200,h:92,t:'SPA Angular + AUR',s:'formularios, grillas,\nvalidación local'},
+{id:'host',k:'con',x:500,y:170,w:230,h:100,t:'Host ARP',s:'PHP 8.6 o Java 25\ntargets · metadata · invoke'},
+{id:'yaml',k:'con',x:230,y:300,w:200,t:'Metadatos YAML',s:'config/ + metadata/'},
+{id:'perm',k:'con',x:500,y:318,w:230,h:92,t:'Registro de recursos',s:'código confiable: tabla,\noperaciones, campos'},
+{id:'db',k:'bd',x:790,y:96,w:160,h:100,t:'BD relacional',s:'MariaDB 12.3\nen la demo'},
+{id:'ph',k:'con',x:790,y:300,w:160,t:'YAML físico',s:'opcional'}],
+e:[{f:'u',t:'spa',l:'usa'},{f:'spa',t:'host',l:'REST/JSON\n+ Bearer'},{f:'yaml',t:'host',l:'load() al arrancar',ly:10},
+{f:'host',t:'perm',l:'consulta',lx:40},{f:'host',t:'db',l:'PDO / JDBC',ly:-8},{f:'host',t:'ph',l:'guarda /\nrecupera',d:1,ly:10}]},
+L:[{r:'TU',s:'«Abre la caja. ¿Qué piezas se despliegan?»'},
+{r:'CA',s:'«La SPA en Angular con AUR, que dibuja formularios y grillas. El host ARP, en PHP o en Java, que expone la API. Los YAML, que se leen al arrancar. El registro de recursos, que es código confiable. Y, opcional, un YAML con la observación física para no leer el esquema en cada arranque.»'},
+{r:'TU',s:'«¿Cómo dibuja AUR esos formularios y grillas? ¿Con qué insumo?»'},
+{r:'CA',s:'«No los saca solos de los metadatos. AUR recibe tres cosas que arma tu aplicación: un FormDefinition con campos y acciones, un contexto por campo con el valor y si es de solo lectura, y opcionalmente un layout. Luego elige, para cada campo, el componente del tema según su tipo. El puente desde arp.metadata/v1 es un adaptador que escribe tu equipo: no existe en los repos.»',lk:[9,'Ver el detalle en la escena 10: Cómo se dibuja una pantalla →']},
+{r:'TU',s:'«¿Por qué los permisos no van en el YAML como todo lo demás?»'},
+{r:'CA',s:'«Porque publicar no es autorizar. El YAML dice qué existe y qué se puede exponer; el registro del servidor decide qué tabla, qué operaciones y qué campos puede tocar. Ninguna petición puede elegir conexión ni tabla, y la SPA nunca habla con la base de datos: solo con targets, metadata e invoke.»'}],
+f:[['demo/application/config/*.yaml','databases y publications'],['demo/application/metadata/**','diccionario, lógico y proyecciones'],['demo/crud-resources.php','registro de recursos y permisos'],['src/Cds/Physical/FilePhysicalStore.php','YAML físico persistido']],
+l:'El nivel 2 responde <b>qué se ejecuta y cómo se comunica</b>.'},
+...X_YAML,
+{t:'Por dentro del host: el arranque',c:'N3 · Host (carga)',
+g:{a:'C4 nivel 3 del host durante la carga: ApplicationCatalog, CatalogBuilder, proveedor físico, ReadResolver y ReadPublication',
+b:[{x:232,y:14,w:718,h:412,l:'Host ARP · carga del catálogo'}],n:[
+{id:'y',k:'con',x:20,y:40,w:180,t:'Metadatos YAML'},
+{id:'db',k:'bd',x:20,y:300,w:180,t:'BD relacional'},
+{id:'ac',k:'cmp',x:260,y:40,w:210,t:'ApplicationCatalog',s:'lee config/,\ndescubre metadata/'},
+{id:'cb',k:'cmp',x:520,y:40,w:210,t:'CatalogBuilder',s:'→ Catalog inmutable\n(diccionario)'},
+{id:'pp',k:'cmp',x:260,y:300,w:210,t:'Proveedor físico',s:'observa tablas;\ninvalidable, persistible'},
+{id:'rr',k:'cmp',x:520,y:180,w:210,t:'ReadResolver',s:'diccionario + lógico +\nfísico + proyección'},
+{id:'pub',k:'cmp',x:780,y:180,w:160,t:'ReadPublication',s:'+ PublishedTargets\ngeneración atómica'}],
+e:[{f:'y',t:'ac',l:'bytes UTF-8',ly:-56},{f:'ac',t:'cb',l:'fuentes',ly:-56},{f:'cb',t:'rr',l:'Catalog',lx:34},
+{f:'ac',t:'rr',l:'lógico +\nproyección'},{f:'db',t:'pp',l:'esquema real',ly:-56},{f:'pp',t:'rr',l:'modelo físico'},{f:'rr',t:'pub',l:'solo si es válido',ly:-62}]},
+L:[{r:'TU',s:'«¿Qué pasa por dentro cuando arranca el host?»'},
+{r:'CA',s:'«ApplicationCatalog lee la configuración y descubre los YAML. CatalogBuilder compila el diccionario en un Catalog inmutable. El proveedor físico observa las tablas reales. ReadResolver junta las cuatro capas y, si algo no cuadra, rechaza todo.»'},
+{r:'TU',s:'«¿Todo? ¿No basta con ignorar el campo malo?»'},
+{r:'CA',s:'«No. Un catálogo a medias es peor que uno viejo. Se calcula aparte y solo un resultado completo y válido reemplaza al actual; si falla, sigue la generación anterior. Y si el DBA cambia una tabla, el motor no se entera solo: hay que invalidar la observación física.»'}],
+f:[['src/Configuration/ApplicationCatalog.php','load() explícito al arrancar'],['src/CatalogBuilder.php · Catalog.php','diccionario inmutable'],['src/Cds/Physical/InvalidatablePhysicalProvider.php','observación e invalidación'],['src/Cds/ReadResolver.php','combina las capas'],['src/Cds/ReadPublication.php','publicación por generaciones']],
+l:'El diseño prefiere <b>todo o nada</b>: nunca hay un catálogo parcial.'},
+X_MOTOR,
+{t:'Por dentro del host: una petición',c:'N3 · Host (petición)',
+g:{a:'C4 nivel 3 del host durante una petición: CrudApiProfile, CrudHost, registro de recursos, modelo resuelto y lectores y escritores SQL',
+b:[{x:232,y:14,w:520,h:412,l:'Host ARP · petición'}],n:[
+{id:'spa',k:'spa',x:20,y:180,w:170,t:'SPA'},
+{id:'prof',k:'cmp',x:250,y:40,w:220,t:'CrudApiProfile',s:'targets · metadata'},
+{id:'crud',k:'cmp',x:250,y:300,w:220,t:'CrudHost',s:'invoke: valida, autoriza,\nreconcilia'},
+{id:'perm',k:'con',x:530,y:40,w:200,t:'Registro de recursos',s:'permisos en código'},
+{id:'cat',k:'cmp',x:530,y:170,w:200,t:'Modelo + Catalog',s:'restricciones exactas'},
+{id:'rw',k:'cmp',x:530,y:300,w:200,t:'RecordReader / Writer',s:'SQL parametrizado'},
+{id:'db',k:'bd',x:780,y:300,w:160,t:'BD relacional'}],
+e:[{f:'spa',t:'prof',l:'GET targets\n/ metadata'},{f:'spa',t:'crud',l:'POST invoke'},{f:'prof',t:'perm',l:'intersecta',ly:-56},
+{f:'prof',t:'cat',l:'deriva campos'},{f:'crud',t:'cat',l:'valida valores'},{f:'crud',t:'rw',l:'operación',ly:60},{f:'rw',t:'db',l:'PDO',ly:-56}]},
+L:[{r:'TU',s:'«Ahora una petición. ¿Qué componentes toca?»'},
+{r:'CA',s:'«Dos dan la cara. CrudApiProfile responde targets y metadata: deriva del modelo resuelto los campos, la identidad, las restricciones exactas y qué puede hacer cada campo. CrudHost ejecuta invoke.»'},
+{r:'CA',s:'«Antes de tocar la base de datos se cruzan cuatro cosas: lo declarado, lo publicado, lo que el proveedor puede hacer de verdad y lo que el usuario tiene permitido. Si alguna dice que no, no hay SQL.»'},
+{r:'TU',s:'«¿Y quién arma el SQL?»'},
+{r:'CA',s:'«RecordReader y RecordWriter, uno por motor. Siempre parametrizado, en transacciones propias y sin ORM.»'}],
+f:[['src/Cds/CrudApiProfile.php','arp.targets/v1 · arp.metadata/v1'],['src/Cds/CrudHost.php','LIST · GET · CREATE · UPDATE · DELETE'],['src/Cds/RecordReader.php · RecordWriter.php','puertos de lectura y escritura'],['providers/ (MariaDbRecordWriter…)','SQL de cada motor']],
+l:'La API es <b>genérica</b>: no hay un controlador por entidad.'},
+X_POL,X_GESTA,
+{t:'Por dentro de la SPA',c:'N3 · SPA',
+g:{a:'C4 nivel 3 de la SPA: adaptador de la aplicación, DocumentSession, validateField, FormComposition y ThemeRegistry',
+b:[{x:14,y:14,w:740,h:412,l:'SPA Angular'}],n:[
+{id:'host',k:'con',x:780,y:40,w:160,t:'Host ARP'},
+{id:'ad',k:'cmp',x:520,y:40,w:210,t:'Adaptador de la app',s:'no es parte de AUR'},
+{id:'ses',k:'cmp',x:520,y:190,w:210,t:'DocumentSession',s:'+ bindDocumentEditor'},
+{id:'val',k:'cmp',x:520,y:320,w:210,t:'validateField',s:'validación local exacta'},
+{id:'form',k:'cmp',x:270,y:190,w:200,t:'FormComposition',s:'ListGrid · DetailGrid'},
+{id:'th',k:'cmp',x:40,y:190,w:190,t:'ThemeRegistry',s:'+ ThemeResolver\n5 temas'}],
+e:[{f:'ad',t:'host',l:'REST / JSON',ly:-56},{f:'ad',t:'ses',l:'definiciones\n+ valores',lx:52},{f:'ses',t:'form',l:'contextos',ly:-56},
+{f:'form',t:'th',l:'presentación',ly:-56},{f:'ses',t:'val',l:'valida',lx:36}]},
+L:[{r:'TU',s:'«¿Y el frontend? ¿AUR sabe de ARP?»'},
+{r:'CA',s:'«No, a propósito. AUR es una biblioteca de interfaz independiente del backend: formularios, grillas, estado de edición, validación y temas. La traducción de arp.metadata/v1 a definiciones de AUR la hace un adaptador de tu aplicación.»'},
+{r:'TU',s:'«Entonces, ¿quién valida en el navegador?»'},
+{r:'CA',s:'«validateField, con la misma semántica que el servidor: aritmética exacta, sin flotantes, y ausente distinto de nulo. Pero el servidor siempre revalida. Los temas son paquetes aparte (default, alternative, high-contrast, vintage y cyberpunk) y cambian la presentación, nunca los datos.»'}],
+f:[['projects/ui-runtime/src/validation/validate-field.ts','11 tipos escalares'],['projects/ui-runtime/src/state/document-session.ts','estado de edición'],['projects/ui-runtime/src/form · grid','FormComposition, ListGrid, DetailGrid'],['packages/themes/*','5 temas en paquetes APF']],
+l:'AUR deja <b>datos, reglas, permisos y persistencia</b> en manos de la aplicación.'},
+X_DRAW,X_FORM,
+{t:'Una actualización en movimiento',c:'Dinámico',
+g:{a:'Diagrama dinámico de un UPDATE: la SPA invoca, CrudHost autoriza, valida, compara con el baseline, actualiza en transacción y responde',n:[
+{id:'spa',k:'spa',x:20,y:176,w:170,t:'SPA'},
+{id:'perm',k:'con',x:330,y:24,w:210,t:'Registro + publicación'},
+{id:'crud',k:'cmp',x:330,y:176,w:210,t:'CrudHost'},
+{id:'cat',k:'cmp',x:330,y:330,w:210,t:'Catalog'},
+{id:'rw',k:'cmp',x:660,y:176,w:200,t:'RecordReader / Writer'},
+{id:'db',k:'bd',x:660,y:330,w:200,t:'BD relacional'}],
+e:[{f:'spa',t:'crud',l:'1 · invoke UPDATE\nkey · changes · baseline',o:14,ly:-40},{f:'crud',t:'spa',l:'6 · 200 / 409 / 422',o:14,ly:30},
+{f:'crud',t:'perm',l:'2 · ¿publicado\ny autorizado?',lx:72},{f:'crud',t:'cat',l:'3 · valida changes',lx:72},
+{f:'crud',t:'rw',l:'4 · lee y compara\ncon baseline',ly:-36},{f:'rw',t:'db',l:'5 · UPDATE en\ntransacción',lx:66}]},
+L:[{r:'TU',s:'«Sígueme una actualización de punta a punta.»'},
+{r:'CA',s:'«La SPA envía la clave, los cambios y el baseline: el valor que el usuario vio antes de editar. CrudHost comprueba que el destino esté publicado y autorizado y valida los cambios contra el catálogo.»'},
+{r:'CA',s:'«Luego lee el registro actual y lo compara campo por campo con el baseline. Si alguien lo cambió mientras tanto, responde 409 en vez de pisarlo. Si todo cuadra, actualiza en una transacción.»'},
+{r:'TU',s:'«¿Y un DELETE?»'},
+{r:'CA',s:'«Exige confirmedValues, la evidencia de lo que el usuario leyó. Un baseline cualquiera nunca sirve como evidencia para borrar.»'}],
+f:[['src/Cds/CrudHost.php','UPDATE: key, changes, baseline'],['demo/CRUD.md','200 éxito · 409 conflicto · 422 rechazo · 500 fallo'],['demo/check-crud-http.py','casos reales de la demo']],
+l:'Concurrencia optimista <b>por campo</b>, sin bloquear la tabla.'},
+X_SEG,
+{t:'Cómo se ve desplegado',c:'Despliegue',
+g:{a:'Diagrama de despliegue de la demo en Docker: navegador, testbed AUR, host ARP en PHP 8.6, MariaDB 12.3 y arp-contract montado en pruebas',
+b:[{x:200,y:14,w:750,h:412,l:'Equipo o runner de CI · Docker'}],n:[
+{id:'nav',k:'per',x:20,y:170,w:160,t:'Navegador'},
+{id:'tb',k:'spa',x:230,y:170,w:200,t:'Testbed AUR',s:'127.0.0.1:4173',kl:'Contenedor Docker'},
+{id:'host',k:'con',x:500,y:80,w:210,t:'Host ARP (PHP 8.6)',s:'loopback :5300\nBearer en memoria',kl:'Contenedor Docker'},
+{id:'db',k:'bd',x:500,y:300,w:210,t:'MariaDB 12.3',s:'base arp_seed_*',kl:'Contenedor Docker'},
+{id:'ct',k:'ext',x:760,y:80,w:170,t:'arp-contract',s:'montado :ro,\nsolo en pruebas',kl:'Volumen'}],
+e:[{f:'nav',t:'tb',l:'abre',ly:-56},{f:'tb',t:'host',l:'REST + Bearer\n(CORS: origen exacto)',ly:12},{f:'host',t:'db',l:'red Docker',lx:50},{f:'ct',t:'host',l:'fixtures',d:1,ly:-56}]},
+L:[{r:'TU',s:'«¿Cómo se ve desplegado?»'},
+{r:'CA',s:'«En la demo, todo corre en contenedores Docker efímeros con imágenes fijadas por digest: uno con PHP 8.6 que sirve la API solo en loopback, en el puerto 5300, y otro con MariaDB 12.3. El navegador entra desde el origen permitido, 127.0.0.1:4173.»'},
+{r:'TU',s:'«¿Y el contrato viaja a producción?»'},
+{r:'CA',s:'«No: se monta en solo lectura únicamente en pruebas. Y ojo, esto es la demo. Las fuentes no definen un despliegue productivo; ese lo diseñas tú con tu stack: WildFly, PostgreSQL y tu pipeline.»'}],
+f:[['demo/crud-run · Dockerfile.crud','arranque y pruebas en Docker'],['.github/workflows/crud-http.yml','HTTP + MariaDB real en CI'],['demo/CRUD.md · ARP_DEMO_ORIGIN','http://127.0.0.1:4173 por defecto']],
+l:'Este es el despliegue de la demo; el productivo queda <b>por definir</b>.'},
+X_ESC,X_MAN,X_NG,X_CRUD,X_DATA,X_RULES,
+{t:'Las decisiones que no puedes romper',c:'Decisiones',
+L:[{r:'TU',s:'«Si mañana me toca extenderlo, ¿qué no puedo romper?»'},
+{r:'CA',s:'«Siete decisiones. Te las dejo abajo, cada una con su porqué, lo que evita, lo que cuesta y cómo se nota cuando alguien la rompe. Ninguna es gratis y todas están tomadas a propósito.»'},
+{r:'TU',s:'«Varias parecen exageradas. ¿Números entre comillas? ¿Sin recarga en caliente?»'},
+{r:'CA',s:'«Eso es lo no obvio: las siete protegen lo mismo. Que una regla dé el mismo resultado en PHP, en Java y en el navegador, y que ningún error pase en silencio. Los números van como texto porque JavaScript redondea un entero de 64 bits sin avisar. Un esquema cerrado existe porque una clave mal escrita, como maximumLenght, en un esquema abierto se ignora y la regla desaparece. Y no recargar en caliente evita que dos instancias atiendan con catálogos distintos durante una recarga.»'},
+{r:'TU',s:'«¿Cuál es la que más se rompe?»'},
+{r:'CA',s:'«La séptima. Meter lógica de una entidad en el host o en el front “solo esta vez”. En cuanto existe un if (rol === \'vendedor\') o un controlador de clientes, la regla vive en dos lugares y empiezan a divergir.»'}],
+A:[
+{d:'Contrato neutral fijado por SHA, sin oráculo entre implementaciones',why:'Con tres lenguajes, “funciona en PHP” no prueba nada para Java. Si una implementación fuera la referencia, sus defectos se volverían la norma. El SHA impide ajustar el resultado esperado para que el código pase.',avoid:'Que la misma regla dé resultados distintos según el lenguaje.',cost:'Todo cambio de comportamiento pasa primero por el contrato y sus fixtures: es más lento.',broken:'Alguien edita un fixture, o copia la salida de PHP como “esperado” en Java.'},
+{d:'Esquemas versionados (apiVersion) y cerrados',why:'En un esquema abierto, una clave mal escrita como maximumLenght se ignora y la regla desaparece sin aviso. Cerrado, el error salta al cargar. apiVersion permite cambiar el formato sin adivinar qué versión es cada archivo.',avoid:'Reglas que “están” en el YAML pero no se aplican.',cost:'Formato rígido: cada extensión exige una versión nueva del esquema.',broken:'Se aceptan claves desconocidas “por compatibilidad”.'},
+{d:'Catálogos inmutables, todo o nada, publicados por generaciones',why:'Un catálogo a medias deja la API en un estado que nadie probó, por ejemplo un campo expuesto sin su restricción. Al ser inmutable, las lecturas concurrentes no necesitan bloqueos. Con generaciones, un cálculo viejo no pisa uno nuevo (CDS_READ_SNAPSHOT_CHANGED).',avoid:'Reglas aplicadas a medias y carreras entre recarga y peticiones.',cost:'Un error en un YAML bloquea todos los cambios de ese despliegue; sin versión previa, la app no arranca.',broken:'Se “salta” el recurso inválido para no bloquear a los demás.'},
+{d:'Aritmética exacta y números como texto',why:'En float, 0.1 + 0.2 no es 0.3. Un INT64 mayor que 2^53 no cabe en el number de JavaScript: el navegador validaría 9007199254740993 como …992. Por eso las restricciones van entre comillas (\'0\') y los valores viajan como string.',avoid:'Diferencias de centavos y enteros grandes alterados entre servidor y navegador.',cost:'Parsers, comparadores y validadores propios en cada lenguaje.',broken:'Alguien hace Number(valor) o parseFloat en el adaptador.'},
+{d:'Permisos fuera del YAML, en código del servidor',why:'El YAML lo edita el analista y viaja como cambio de configuración. Si concediera permisos, editar metadatos sería una escalada de privilegios. Además, la política necesita el contexto del usuario (token), que no es estático. Publicar hace visible algo, no lo autoriza.',avoid:'Escalar privilegios editando metadatos, y reglas de acceso sin revisión de seguridad.',cost:'Dos lugares que revisar para exponer algo; la política no es declarativa.',broken:'Aparece una clave roles: en una proyección.'},
+{d:'Sin recarga en caliente: load() explícito',why:'Parece una carencia, pero reduce riesgo. El catálogo que corre es el desplegado y versionado, y no hay instancias con catálogos distintos a mitad de una recarga. El README la deja “fuera de este incremento”: está pendiente, no prohibida.',avoid:'Estados mixtos entre instancias y cambios en producción que no pasaron por CI.',cost:'Cambiar una regla exige desplegar o reiniciar.',broken:'Alguien edita el YAML directamente en el servidor.'},
+{d:'Frontend sin lógica de negocio',why:'El front es la capa que más cambia (Angular cada versión mayor, temas) y la menos confiable, porque el usuario la controla. Si tuviera reglas, cada actualización de Angular sería un riesgo de negocio y las validaciones estarían duplicadas.',avoid:'Reglas duplicadas que divergen, y seguridad que depende de esconder botones.',cost:'Tu aplicación escribe el adaptador; AUR no sabe nada de ARP.',broken:'Aparece un if (rol === \'vendedor\') en un componente.'}],
+l:'Las siete protegen lo mismo: <b>la misma regla, el mismo resultado, en todas partes, y ningún error en silencio</b>.'}];
+const R3={
+GC:{n:'Gerencia comercial',d:'Responsable de ventas y comisiones. Trae el problema de negocio y acepta la solución.'},
+AF:{n:'Analista funcional',d:'Separa qué parte del pedido es dato, qué parte es política y qué parte es pantalla.'},
+DB:{n:'DBA',d:'Agrega la columna de zona y carga los valores iniciales.'},
+BE:{n:'Backend',d:'Escribe la política de autorización en el servidor: quién puede qué y sobre qué filas.'},
+FE:{n:'Frontend',d:'Adapta los metadatos a AUR: qué se muestra, qué se puede editar y qué acciones aparecen.'},
+QA:{n:'QA',d:'Prueba cada rol por la pantalla y también directo contra la API.'},
+OP:{n:'Operaciones',d:'Despliega base de datos, backend y frontend en orden.'},
+VN:{n:'Vendedor zona Norte',d:'Usuario con rol vendedor y zona NORTE.'},
+SU:{n:'Supervisor',d:'Usuario con rol supervisor, sin restricción de zona.'}};
+const S3=[
+{t:'La auditoría de comisiones',rk:['acc'],w:'Lunes 9:00',ch:'comité comercial',c:'Negocio',col:0,cs:'neu',
+in:['GC','el informe de auditoría de noviembre'],out:['AF','el PBI VEN-230 con cuatro criterios'],
+T:[{kind:'item',app:'Azure Boards',title:'VEN-230 · Restringir clientes por zona de venta',
+f:[['Tipo','Product Backlog Item'],['Estado','New'],['Prioridad','1'],['Área','Ventas \\ Clientes'],['Adjunto','auditoria-comisiones-nov.xlsx']],
+d:'Un vendedor reasignó 14 clientes de SUR a NORTE y cobró la comisión de noviembre. Necesitamos que la aplicación lo impida.',
+a:['El vendedor solo ve clientes de su zona','Solo crea y edita clientes de su zona','No puede cambiar la zona de un cliente','Eliminar clientes: solo supervisores']}],
+L:[{r:'GC',s:'«No quiero otro informe de auditoría como este. Lo dejo con prioridad 1 para este sprint.»',d:'Crea el PBI en Azure Boards y adjunta la auditoría.'}],
+dx:['Entra al sprint actual con prioridad 1.','Eliminar clientes pasa a ser exclusivo de supervisores.'],
+di:['Cada vendedor tiene exactamente una zona.','Revertir los 14 clientes mal asignados no es parte de este PBI.','La regla aplica solo a la aplicación, no a reportes ni exportaciones.'],
+q:['¿Qué pasa con los clientes que hoy no tienen zona?','¿Un supervisor ve todas las zonas o solo las suyas?'],
+l:'Este requisito de negocio no es una regla de datos: es una <b>política de acceso</b>, quién puede hacer qué. Clasificarlo bien decide dónde vive, y quién es su único dueño.'},
+{t:'Refinamiento: clasificar cada regla antes de escribirla',rk:['dat','acc','log'],w:'Lunes 11:00',ch:'reunión de refinamiento',c:'Todas',col:1,cs:'neu',
+in:['GC','VEN-230'],out:['DB','cada criterio clasificado, con su único dueño'],
+T:[{kind:'table',app:'Azure Boards · VEN-230',title:'Clasificación de cada regla (hecha en el refinamiento)',h:['Regla','Tipo','Único dueño'],r:[['1. El vendedor solo ve su zona','Política de acceso (filtro por fila)','equalities en el authorizer'],['2. Solo crea y edita en su zona','Política de acceso (ámbito de escritura)','equalities + scope() en CrudHost'],['3. No puede cambiar la zona','Política de acceso (campo no escribible)','writableFields en UPDATE'],['4. Eliminar: solo supervisores','Política de acceso (operación)','allowed para DELETE'],['(técnica) zone ≤ 20 caracteres','Regla de datos','YAML: maximumLength 20'],['Completar la zona al crear','Lógica de negocio (derivación)','host, antes de invocar al motor'],['(fuera) Devolver 14 clientes a SUR','Corrección de datos / proceso','fuera del sistema']]},
+{kind:'notes',app:'Microsoft Teams · notas de la reunión',title:'Refinamiento VEN-230',
+m:[['AF','Regla de datos: columna zone (máx. 20) → DDL + YAML. Es la única regla de datos del PBI, y es técnica.'],['BE','Política de acceso: los cuatro criterios van al authorizer de crud-composition.php. Ya recibe operación y contexto; devuelve allowed, fields, writableFields y equalities.'],['BE','Problema: crud.php usa un Bearer compartido y una identidad fija (demo-local). No sabemos quién es el usuario.'],['FE','Presentación: leo metadata.operations y fields[].operations. El front refleja; no decide nada.'],['DB','Confirmo el tipo de la columna antes de que se escriba el YAML.'],['AF','Pedido a seguridad: que el IdP emita role y zone en el token (también a los supervisores) y cree usuarios de prueba: vendedor NORTE, vendedor SUR, supervisor y un vendedor sin zona.'],['Todos','Aprobaciones: la analista escribe los YAML y Backend los revisa; publications.yaml lo aprueba además arquitectura.'],['Todos','Estimación: 8 puntos. Tareas: T1 DDL · T2 YAML · T3 política · T4 identidad · T5 front · T6 pruebas por rol.']]}],
+L:[{r:'AF',s:'«Antes de repartir tareas, clasifiquemos cada criterio. Una regla debe tener un solo dueño, y el tipo de regla decide cuál.»'},
+{r:'AF',s:'«Sorpresa: ninguno de los cuatro criterios es una regla de datos. Los cuatro son política de acceso. Y la política no va en el YAML, a propósito: publicar no es autorizar.»'},
+{r:'BE',s:'«Entonces ARP no va a “ejecutar” esta regla: nos da el punto de extensión y la escribimos nosotros. Lo difícil no es la regla, es saber quién es el usuario.»'}],
+dx:['Regla de datos → DDL + YAML; política de acceso → authorizer del servidor; presentación → se deriva de los metadatos.','Rol y zona saldrán del token: se le pide hoy al equipo de seguridad, con usuarios de prueba.','Quién aprueba: Backend revisa los YAML; arquitectura aprueba publications.yaml.'],
+di:['Se acepta que la política quede en PHP y no en metadatos.','Los clientes sin zona quedarán en SIN_ASIGNAR y los asignará el supervisor.'],
+q:['La librería JWT de producción la elige arquitectura antes del despliegue.'],
+l:'El refinamiento descubrió el trabajo escondido: la regla son 10 líneas; <b>la identidad</b> es la mitad del esfuerzo.'},
+{t:'La columna de zona',cd:['BD'],rk:['dat'],w:'Lunes 15:00',ch:'DBeaver · integración',c:'BD',col:2,cs:'neu',
+in:['AF','la tarea T1'],out:['AF','la tabla con zona y su distribución'],
+T:[{kind:'sql',app:'DBeaver',title:'db/VEN-230-zone.sql — arp_seed_int',
+code:` -- 1. comprobación previa
+ SELECT COUNT(*) FROM customers;                         -- 559
++ALTER TABLE customers
++  ADD zone VARCHAR(20) NOT NULL DEFAULT 'SIN_ASIGNAR';
++UPDATE customers c JOIN crm_zonas z ON z.customer_id = c.id
++   SET c.zone = z.zone;                                 -- 550 filas
++-- zones(code) ya contiene NORTE, SUR, CENTRO y SIN_ASIGNAR
++ALTER TABLE customers ADD FOREIGN KEY (zone) REFERENCES zones (code);
+ SELECT zone, COUNT(*) total FROM customers GROUP BY zone;`,
+grid:{h:['zone','total'],r:[['CENTRO','151'],['NORTE','212'],['SIN_ASIGNAR','9'],['SUR','187']]}}],
+L:[{r:'DB',s:'«Quedan 9 clientes sin zona en el CRM. No invento una: quedan en SIN_ASIGNAR. Y agrego la llave foránea a la tabla de zonas: la base garantiza que la zona exista; el YAML va a garantizar su largo.»'},
+{r:'BE',s:'«Reinicio el host de integración: ARP no se entera solo del ALTER. Y mientras zone esté en la tabla pero no en la proyección, el motor le quita DELETE a todos. Por eso el YAML entra hoy mismo.»'}],
+dx:['VARCHAR(20) NOT NULL con DEFAULT solo para la migración.','La zona real sale de crm_zonas.','Llave foránea a zones(code) desde el primer día.','Reinicio del host de integración después del DDL.'],
+di:['Durante unas horas, DELETE desaparece en integración: se acepta.','El ALTER hace commit implícito: si el UPDATE falla, la columna queda creada y se corrige a mano.'],
+q:['Ninguna: el YAML entra esta misma tarde.'],
+l:'Cada capa cuida lo suyo: <b>la base garantiza que la zona exista; el YAML, su largo</b>.'},
+{t:'Los metadatos',cd:['YAML'],rk:['dat'],w:'Lunes 16:30',ch:'VS Code · rama feature/VEN-230-zona',c:'YAML',col:2,cs:'neu',
+in:['DB','la columna zone en integración'],out:['AF','los YAML de zone, listos para validar'],
+T:[{kind:'editor',app:'VS Code',file:'demo/application/metadata/customers.yaml',branch:'feature/VEN-230-zona',lang:'YAML',start:1,
+code:` apiVersion: arp.logical/v1
+ id: demo.customers
+ fields:
+   name:
++    label: Nombre
+     constraints:
+       maximumLength: 100
++  zone:
++    label: Zona
++    constraints:
++      maximumLength: 20`},
+{kind:'editor',app:'VS Code',file:'demo/application/metadata/customers-public.yaml',branch:'feature/VEN-230-zona',lang:'YAML',start:1,
+code:` apiVersion: arp.projection/v1
+ id: demo.customers.public
+ source:
+   entity: demo.customers
+-fields: [id, name]
++fields: [id, name, zone]
+ operations: [LIST, GET, CREATE, UPDATE, DELETE]`}],
+L:[{r:'AF',s:'«Quería zone como ENUM, pero el perfil CRUD solo escribe INTEGER, STRING y TEXT: si la pongo ENUM, nadie puede crear clientes. Decisión: STRING aquí y llave foránea en la base. Y agrego las etiquetas, Nombre y Zona: también son metadatos.»'}],
+dx:['zone con maximumLength 20, igual que la columna.','Etiquetas Nombre y Zona en el mismo cambio.','publications.yaml no se toca.'],
+di:['zone queda STRING por una limitación del perfil CRUD (<code>CrudApiProfile.php</code>), no por una decisión de negocio.','El orden de los campos en la proyección define el orden en pantalla.'],
+q:['Ninguna: cuando el motor soporte ENUM en escritura, zone cambia en una línea.'],
+l:'El motor también impone decisiones: lo que <b>no puede expresar</b> hoy se resuelve en otra capa, aquí la base, y queda escrito.'},
+{t:'Cómo se gesta el YAML, y dónde empieza la política',rk:['dat','acc'],w:'Lunes 17:30',cd:['YAML'],ch:'VS Code + terminal, en pareja',c:'YAML + Backend',col:2,cs:'neu',
+in:['AF','los YAML de zone'],out:['BE','el techo declarado; la política va debajo'],
+g:{a:'Capas anidadas: el físico observado contiene al lógico, que contiene a la proyección, que contiene a la publicación, que contiene a la política en código; dentro quedan las operaciones efectivas del vendedor. Cada capa solo puede recortar a la que la contiene',
+b:[{x:10,y:10,w:940,h:420,l:'1 · Físico (observado): todo lo que existe en la tabla'},{x:50,y:30,w:860,h:360,l:'2 · Lógico (YAML): qué significa cada campo y qué valores valen'},{x:90,y:50,w:780,h:300,l:'3 · Proyección (YAML): qué campos y operaciones se pueden exponer'},{x:130,y:70,w:700,h:240,l:'4 · Publicación (YAML): qué destino sale por la API'},{x:170,y:90,w:620,h:180,l:'5 · Política (código): qué puede ESTE usuario, sobre qué filas'}],n:[
+{id:'ef',k:'con',x:250,y:110,w:460,h:104,t:'Operaciones efectivas: vendedor NORTE',kl:'Resultado',s:'LIST · GET · CREATE · UPDATE (sin DELETE)\nfilas con zone = NORTE · zone sin UPDATE'}],e:[]},
+T:[{kind:'editor',app:'VS Code',file:'physical/demo.customers.yaml (observado; ilustrativo)',branch:'generado por el proveedor · no se edita a mano',lang:'YAML',start:1,
+code:` apiVersion: arp.physical/v1
+ id: demo.customers
+ kind: table
+ source: { provider: primary, dialect: mariadb, name: customers }
+ columns:
+   - { name: id,   nativeType: int(11),      scalarType: INTEGER, nullable: false, ordinal: 1 }
+   - { name: name, nativeType: varchar(100), scalarType: STRING,  nullable: false, ordinal: 2,
+       characterLength: { value: 100, unit: CHARACTERS } }
+   - { name: zone, nativeType: varchar(20),  scalarType: STRING,  nullable: false, ordinal: 3,
+       characterLength: { value: 20, unit: CHARACTERS } }
+ primaryKey: [id]`},
+{kind:'term',app:'Terminal',title:'load() en local, mientras se escribe el YAML (códigos reales del resolver)',
+code:`# intento 1 · en customers.yaml escribí "zona" en vez de "zone"
+load() → CDS_READ_UNKNOWN_FIELD            el lógico cita una columna que no existe
+# intento 2 · maximumLength: 30 sobre una columna VARCHAR(20)
+load() → CDS_READ_DOMAIN_NOT_REPRESENTABLE  promete más de lo que cabe
+# intento 3 · "maximumlength" en minúscula
+load() → CDS_READ_SCHEMA_INVALID           esquema cerrado: clave desconocida
+# intento 4 · la proyección pide un campo "region" que el modelo no tiene
+load() → CDS_READ_FIELD_NOT_EXPOSED
+# intento 5
+load() → OK · generación nueva publicada`},
+{kind:'table',app:'Resumen',title:'Quién decide qué, y quién puede ampliar a quién',
+h:['Capa','Pregunta que responde','Quién la escribe','¿Puede ampliar a la anterior?'],
+r:[['Físico','¿Qué existe y cuánto cabe?','la BD (se observa)','—'],
+['Lógico','¿Qué significa y qué valores valen?','analista, en YAML','No: solo restringe al físico'],
+['Proyección','¿Qué campos y operaciones se pueden exponer?','analista, en YAML','No: una derivada no amplía'],
+['Publicación','¿Qué destino sale por la API?','analista y arquitectura, en YAML','No: solo recorta'],
+['Política','¿Qué puede ESTE usuario, sobre qué filas?','backend, en código (authorizer)','No: solo recorta lo publicado'],
+['Capacidad técnica','¿El proveedor lo puede hacer de verdad?','el motor (sonda sin DML)','No']]}],
+L:[{r:'BE',s:'«Antes de escribir el authorizer: ¿el YAML es la política? Porque la proyección ya dice qué operaciones hay.»'},
+{r:'AF',s:'«No. El YAML dibuja el techo para todos; la política decide, debajo de ese techo, qué puede cada usuario. Mira cómo lo gesté. No partí de una hoja en blanco: partí de lo que el proveedor observó de la tabla. Esa es la verdad de qué existe y cuánto cabe, y no se edita a mano.»'},
+{r:'AF',s:'«Después, capa por capa, solo restrinjo. En el lógico le doy significado y límites a zone, nunca más que la columna. En la proyección elijo campos y declaro las cinco operaciones, porque el supervisor sí puede borrar. En la publicación decido que el destino sale por la API. Y en cada paso corro load() en local: el motor me frena antes del PR, con un código de error exacto.»'},
+{r:'BE',s:'«Entonces mi authorizer nunca podría dar DELETE si la proyección no lo declara.»'},
+{r:'AF',s:'«Exacto, y al revés tampoco: aunque el YAML declare DELETE, tu código se lo quita al vendedor. Ninguna capa puede ampliar a otra. La regla práctica es esta: si una restricción vale para todos, va en el YAML; si depende de quién la pide, va en la política.»'},
+{r:'DB',s:'«Y si mañana cambio la columna, el techo de abajo cambia. Por eso el motor rechaza un YAML que promete más que la tabla.»'}],
+dx:['Si una restricción vale para todos, va en el YAML (proyección o publicación); si depende de quién la pide, va en la política (código).','Cada capa solo puede recortar a la que la contiene.','El YAML se valida con load() contra la base real antes del PR.','El físico observado se guarda en el repo: los cambios de esquema se ven en el PR.'],
+di:['La proyección declara las cinco operaciones aunque el vendedor tendrá cuatro: el recorte por rol es de la política.','El físico observado manda sobre la capacidad: el YAML nunca promete más que la columna.'],
+q:['Ninguna: quién aprueba qué quedó definido en el refinamiento.'],
+l:'El YAML dibuja el <b>techo</b> para todos; la política decide, <b>debajo de ese techo</b>, qué puede cada usuario. Ninguna capa puede ampliar a otra.'},
+{t:'La política en el servidor',cd:['Backend'],rk:['acc'],w:'Martes 9:00',ch:'VS Code · rama feature/VEN-230-zona',c:'Backend',col:2,cs:'neu',x:'sup',
+in:['AF','el techo declarado en el YAML'],out:['BE','la política lista; falta saber quién es el usuario'],
+T:[{kind:'editor',app:'VS Code',file:'demo/crud-composition.php',branch:'feature/VEN-230-zona',lang:'PHP',start:64,
+code:`     $authorizer = static function ($target, $operation, $context) use ($resources): array {
+         $permission = $resources[$target] ?? null;
+-        return [
+-            'allowed' => $permission !== null && ($context['identity'] ?? '') === 'demo-local'
+-                && in_array($operation, $permission['operations'], true),
++        $supervisor = ($context['role'] ?? '') === 'supervisor';
++        $zone = $context['zone'] ?? null;
++        if ($permission === null || (!$supervisor && !is_string($zone))) {
++            return ['allowed' => false, 'fields' => [], 'writableFields' => [], 'equalities' => new stdClass()];
++        }
++        return [
++            'allowed' => in_array($operation, $permission['operations'], true)
++                && ($operation !== 'DELETE' || $supervisor),
+             'fields' => $permission['fields'] ?? [],
+-            'writableFields' => $permission['writableFields'] ?? [],
+-            'equalities' => new stdClass()
++            'writableFields' => ($operation === 'UPDATE' && !$supervisor)
++                ? array_values(array_diff($permission['writableFields'], ['zone']))
++                : $permission['writableFields'],
++            'equalities' => $supervisor ? new stdClass() : (object)['zone' => $zone]
+         ];
+     };`},
+{kind:'editor',app:'VS Code',file:'demo/crud-resources.php',branch:'feature/VEN-230-zona',lang:'PHP',start:12,
+code:`     'demo.customers' => [
+         'connection' => 'primary', 'table' => 'customers',
+         'operations' => ['LIST','GET','CREATE','UPDATE','DELETE'],
+-        'fields' => ['id','name'], 'writableFields' => ['id','name']
++        'fields' => ['id','name','zone'], 'writableFields' => ['id','name','zone']
+     ]`}],
+L:[{r:'BE',s:'«Si el token no trae zona, niego todo. Prefiero un vendedor bloqueado a uno que ve todas las zonas.»'}],
+dx:['DELETE solo para supervisor.','En UPDATE, el vendedor no puede escribir zone; en CREATE sí, porque es obligatoria.','Sin zona en el contexto, falla cerrado.'],
+di:['El supervisor no tiene filtro de zona.','El filtro por fila lo aplica CrudHost en lecturas y escrituras; no se agrega SQL a mano.'],
+q:['¿Dónde se registra un intento rechazado? Se resuelve en la revisión del miércoles.','¿El vendedor puede crear un cliente sin enviar la zona? Se resuelve esta tarde: la completa el servidor.'],
+l:'Diez líneas de código concentran toda la política de acceso. Aquí no ejecuta el YAML: <b>ejecuta tu código</b>, en el punto de extensión que da ARP. Por eso se revisa con lupa.'},
+{t:'¿Quién es el usuario?',cd:['Backend'],rk:['acc'],w:'Martes 11:30',ch:'VS Code · rama feature/VEN-230-zona',c:'Backend',col:2,cs:'neu',x:'sup',
+in:['BE','la política sin identidad'],out:['FE','metadatos distintos para cada rol'],
+T:[{kind:'editor',app:'VS Code',file:'demo/crud.php',branch:'feature/VEN-230-zona',lang:'PHP',start:36,
+code:`-    $context = ['identity' => 'demo-local', 'policyRevision' => 'demo-http-1'];
++    $claims = verifiedClaims($_SERVER['HTTP_AUTHORIZATION'] ?? '');   // JWT firmado por el IdP
++    if ($claims === null) {
++        problem(403, 'DEMO_UNAUTHORIZED');
++        return;
++    }
++    $context = ['identity' => $claims['sub'], 'policyRevision' => 'zonas-2026-12',
++        'role' => $claims['role'] ?? '', 'zone' => $claims['zone'] ?? null];`},
+{kind:'editor',app:'VS Code',file:'demo/auth/verified-claims.php',branch:'feature/VEN-230-zona · propuesta',lang:'PHP',start:1,
+code:`+<?php
++
++declare(strict_types=1);
++
++// Propuesta mínima, solo para integración: RS256 con la llave pública del IdP de pruebas.
++// En producción se reemplaza por la librería JWT que apruebe arquitectura.
++function verifiedClaims(string $authorization): ?array
++{
++    if (preg_match('/\\ABearer ([\\w-]+)\\.([\\w-]+)\\.([\\w-]+)\\z/D', $authorization, $m) !== 1) {
++        return null;
++    }
++    $b64 = static fn(string $s): string|false =>
++        base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4), true);
++    $header = json_decode((string)$b64($m[1]), true);
++    $claims = json_decode((string)$b64($m[2]), true);
++    $signature = $b64($m[3]);
++    if (!is_array($header) || ($header['alg'] ?? '') !== 'RS256' || !is_array($claims) || $signature === false) {
++        return null;
++    }
++    $key = openssl_pkey_get_public((string)getenv('ARP_IDP_PUBLIC_KEY'));
++    if ($key === false || openssl_verify($m[1] . '.' . $m[2], $signature, $key, OPENSSL_ALGO_SHA256) !== 1) {
++        return null;
++    }
++    if (($claims['exp'] ?? 0) <= time() || ($claims['aud'] ?? '') !== getenv('ARP_IDP_AUDIENCE')
++        || ($claims['iss'] ?? '') !== getenv('ARP_IDP_ISSUER') || !is_string($claims['sub'] ?? null)) {
++        return null;    // firma, expiración, audiencia y emisor: si algo falla, no hay usuario
++    }
++    return $claims;
++}`},
+{kind:'term',app:'Terminal',title:'curl contra integración',
+code:`$ curl -s -H "Authorization: Bearer $TOKEN_VENDEDOR_NORTE" \\
+    "$API/demo/crud/metadata?target=demo.customers" | jq '.operations'
+["LIST","GET","CREATE","UPDATE"]
+$ curl -s -H "Authorization: Bearer $TOKEN_SUPERVISOR" \\
+    "$API/demo/crud/metadata?target=demo.customers" | jq '.operations'
+["LIST","GET","CREATE","UPDATE","DELETE"]`}],
+L:[{r:'BE',s:'«verifiedClaims() no existía: la escribí. Es una versión mínima, solo para integración, que valida firma RS256, expiración, audiencia y emisor contra el IdP de pruebas. En producción la reemplaza la librería JWT que apruebe arquitectura.»'},
+{r:'BE',s:'«La regla de oro: si algo del token falla, la función devuelve null y no hay usuario. Nunca un usuario “por defecto”.»'}],
+dx:['Rol y zona solo vienen del token verificado, nunca del cuerpo.','policyRevision pasa a zonas-2026-12.','Tokens de 15 minutos: un cambio de zona se ve al renovarse el token.','En el front, un interceptor adjunta el token a cada llamada.'],
+di:['Se deja de usar el Bearer compartido ARP_DEMO_CRUD_TOKEN de crud.php:19-22.','Se confía en la firma del IdP sin consultar la base de datos.'],
+q:['La librería JWT de producción la elige arquitectura antes del despliegue.'],
+l:'La demo trae el punto de extensión (<code>$context</code>), pero <b>no trae autenticación</b>: esa pieza la pone tu organización.'},
+{t:'La pantalla lee los metadatos',cd:['Frontend','Backend'],rk:['pre','log'],w:'Martes 14:00',ch:'VS Code · repo de la SPA',c:'Frontend',col:2,cs:'neu',x:'sup',
+in:['BE','metadatos distintos por rol'],out:['FE','el adaptador genérico'],
+T:[{kind:'editor',app:'VS Code',file:'src/app/arp/arp-crud.service.ts',branch:'feature/VEN-230-zona',lang:'TypeScript',start:1,
+code:`+import { Injectable, inject } from '@angular/core';
++import { HttpClient } from '@angular/common/http';
++import type { ArpMetadata, ArpResult } from './arp-metadata';
++
++// Genérico: el mismo servicio para cualquier destino publicado.
++@Injectable({ providedIn: 'root' })
++export class ArpCrudService {
++  private readonly http = inject(HttpClient);
++  private readonly api = '/demo/crud';           // el token lo agrega un interceptor
++
++  metadata(target: string) {
++    return this.http.get<ArpMetadata>(\`\${this.api}/metadata\`, { params: { target } });
++  }
++
++  invoke(target: string, operation: string, inputs: object) {
++    return this.http.post<ArpResult>(\`\${this.api}/invoke\`, { target, operation, inputs });
++  }
++}`},
+{kind:'editor',app:'VS Code',file:'src/app/arp/arp-screen.component.ts',branch:'feature/VEN-230-zona',lang:'TypeScript',start:1,
+code:`+// Genérico: una sola pantalla para todos los destinos. Ilustrativo.
++@Component({
++  selector: 'app-arp-screen',
++  imports: [FormComposition],
++  template: \`
++    @if (form(); as f) {
++      <aur-form [definition]="f.definition" [contexts]="f.contexts"
++                (fieldEdit)="edit($event)" (actionSelected)="act($event)" />
++    }\`,
++})
++export class ArpScreen {
++  readonly target = input.required<string>();    // 'demo.customers', 'demo.items'…
++  readonly key = input<string>();                // sin key: modo crear
++  private readonly crud = inject(ArpCrudService);
++  private readonly record = signal<ArpRecord>({});
++  private readonly meta = toSignal(toObservable(this.target).pipe(
++    switchMap(t => this.crud.metadata(t))));
++
++  readonly form = computed(() => {
++    const m = this.meta();
++    return m ? toAur(m, this.record(), this.key() ? 'edit' : 'create') : null;
++  });
++  // edit(), act() y el guardado llaman a crud.invoke(…) con el mismo target
++}`},
+{kind:'editor',app:'VS Code',file:'demo/crud.php',branch:'feature/VEN-230-zona',lang:'PHP',start:165,
+code:`+    // Derivación (lógica de negocio del servidor): completar la zona al crear
++    if ($request->operation === 'CREATE' && $request->target === 'demo.customers'
++        && ($context['zone'] ?? null) !== null && !isset($request->inputs->values->zone)) {
++        $request->inputs->values->zone = $context['zone'];
++    }
+     crudResult($host->invoke(Projection::encode($request), $context));`},
+{kind:'term',app:'Chrome DevTools · Network',title:'GET metadata?target=demo.customers (vendedor NORTE)',
+code:`200  application/json
+{ "operations": ["LIST","GET","CREATE","UPDATE"],
+  "fields": [ …,
+    { "name": "zone", "type": "STRING", "requiredOnCreate": true,
+      "operations": ["LIST","GET","CREATE"] } ] }`}],
+L:[{r:'FE',s:'«Escribo tres piezas genéricas: un servicio HTTP, el adaptador y una sola pantalla. Ninguna dice “clientes”: la misma pantalla sirve para demo.items o para cualquier destino que se publique mañana.»'},
+{r:'FE',s:'«Hubo una tentación. Al crear, la zona es obligatoria, y lo cómodo era precargarla leyendo el token en el navegador. No lo hice: es una derivación, lógica de negocio, y su dueño es el servidor.»'},
+{r:'BE',s:'«La completo yo. Si el formulario no la envía, el host pone la zona del contexto antes de invocar al motor; si la envía distinta, el motor la rechaza por el filtro de zona.»'},
+{r:'FE',s:'«Y la pantalla es una sola ruta, /:target/:key, que muestra tal cual los errores del servidor. Con el token, el front hace una sola cosa: adjuntarlo.»'}],
+dx:['Tres piezas genéricas: servicio HTTP, adaptador y pantalla. Ninguna nombra una entidad.','Acciones y solo lectura salen de operations, nunca del rol.','La zona al crear la completa el servidor, no el front.','Ruta genérica /:target/:key; los errores del servidor se muestran tal cual.'],
+di:['El front no decodifica el token: solo lo adjunta.','Se asume que la grilla y el formulario usan las mismas acciones.'],
+q:['Ninguna: la zona aparece al guardar, como cualquier valor que completa el servidor.'],
+l:'Un supuesto implícito (grilla y formulario comparten acciones) es justo el que falla en la escena siguiente.'},
+{t:'Cómo se dibuja el formulario sin reglas en Angular',cd:['Frontend'],rk:['pre','dat'],w:'Martes 15:00',ch:'pantalla compartida con QA',c:'Frontend',col:2,cs:'neu',
+in:['FE','el adaptador genérico'],out:['QA','el formulario de clientes, dibujado distinto para cada rol'],
+g:{a:'Proceso de renderización del formulario de clientes: la SPA pide los metadatos, el adaptador genérico los traduce, aur-form ubica los campos, ThemeResolver elige el componente de cada tipo, validateField valida en el navegador con las restricciones recibidas y al guardar el servidor revalida y autoriza',n:[
+{id:'m',k:'con',x:20,y:40,w:200,t:'1 · GET /metadata',kl:'Host ARP',s:'name: máx. 100\nzone: LIST GET CREATE'},
+{id:'ad',k:'cmp',x:260,y:40,w:200,t:'2 · Adaptador',kl:'Genérico',s:'sin nombres\nde entidad'},
+{id:'fd',k:'cmp',x:500,y:40,w:200,t:'3 · Definición',kl:'Datos, no código',s:"field.STRING ·\nzone readOnly: true"},
+{id:'af',k:'cmp',x:740,y:40,w:200,t:'4 · aur-form',kl:'composeForm',s:'formulario simple\n(sin layout)'},
+{id:'th',k:'cmp',x:740,y:300,w:200,t:'5 · ThemeResolver',s:'field.STRING →\ncomponente del tema'},
+{id:'vf',k:'cmp',x:500,y:300,w:200,t:'6 · validateField',kl:'En el navegador',s:'101 caracteres →\nerror local'},
+{id:'iv',k:'con',x:260,y:300,w:200,t:'7 · POST invoke',kl:'Host ARP',s:'revalida y\nautoriza'}],
+e:[{f:'m',t:'ad',l:'JSON',ly:-56},{f:'ad',t:'fd',l:'traduce',ly:-56},{f:'fd',t:'af',l:'entrega',ly:-56},{f:'af',t:'th',l:'por campo',lx:50},{f:'th',t:'vf',l:'usuario edita',ly:-56},{f:'vf',t:'iv',l:'guardar',ly:-56}]},
+T:[{kind:'term',app:'Chrome DevTools · Network',title:'1 · GET metadata?target=demo.customers (vendedor NORTE)',
+code:`{ "apiVersion": "arp.metadata/v1", "target": "demo.customers",
+  "operations": ["LIST","GET","CREATE","UPDATE"],
+  "identity": { "kind": "components", "fields": ["id"] },
+  "fields": [
+    { "name": "id",   "label": "ID",     "type": "INTEGER", "key": true,  "nullable": false,
+      "constraints": {}, "requiredOnCreate": true, "operations": ["LIST","GET","CREATE"] },
+    { "name": "name", "label": "Nombre", "type": "STRING",  "key": false, "nullable": false,
+      "constraints": { "maximumLength": 100 }, "requiredOnCreate": true,
+      "operations": ["LIST","GET","CREATE","UPDATE"] },
+    { "name": "zone", "label": "Zona",   "type": "STRING",  "key": false, "nullable": false,
+      "constraints": { "maximumLength": 20 }, "requiredOnCreate": true,
+      "operations": ["LIST","GET","CREATE"] } ], … }`},
+{kind:'editor',app:'VS Code',file:'src/app/arp/arp-form.adapter.ts',branch:'feature/VEN-230-zona',lang:'TypeScript',start:1,
+code:`+// 2-3 · Genérico: no conoce “clientes” ni “zona”. Sirve para cualquier destino.
++export function toAur(meta: ArpMetadata, record: ArpRecord, mode: 'create' | 'edit') {
++  const op = mode === 'create' ? 'CREATE' : 'UPDATE';
++  const definition: FormDefinition = {
++    id: meta.target, label: meta.label,
++    fields: meta.fields.map(f => ({ id: f.name,
++      path: [{ kind: 'property', name: f.name }],
++      artifact: \`field.\${f.type}\` as FieldArtifact })),
++    actions: [{ id: 'save', label: 'Guardar', enabled: true },
++      ...(meta.operations.includes('DELETE')
++        ? [{ id: 'delete', label: 'Eliminar', enabled: true }] : [])],
++  };
++  const contexts = Object.fromEntries(meta.fields.map(f => [f.name, {
++    id: f.name, label: f.label, value: record[f.name] ?? null,
++    readOnly: !f.operations.includes(op),        // la política llega como dato
++  }]));
++  const rules = Object.fromEntries(meta.fields.map(f => [f.name, {
++    type: f.type, required: mode === 'create' && f.requiredOnCreate,
++    nullable: f.nullable, constraints: f.constraints,   // la regla llega como dato
++  }]));
++  return { definition, contexts, rules };   // 6 · rules alimenta validateField
++}`},
+{kind:'form',app:'SPA · integración',title:'5 · Cliente 1032 · vista del vendedor NORTE (editar)',
+f:[['ID','1032','🔒 llave'],['Nombre','Distribuidora Andina S.A.S.','27 / 100'],['Zona','NORTE','🔒 solo lectura']],
+actions:['Guardar'],note:'Sin Eliminar: DELETE no vino en operations. Zona bloqueada: UPDATE no vino en sus operations.'},
+{kind:'form',app:'SPA · integración',title:'5 · El mismo cliente · vista del supervisor (editar)',
+f:[['ID','1032','🔒 llave'],['Nombre','Distribuidora Andina S.A.S.','27 / 100'],['Zona','NORTE','editable · máx. 20']],
+actions:['Guardar','Eliminar'],note:'Mismo componente, mismo código. Cambiaron solo los metadatos que recibió.'}],
+L:[{r:'QA',s:'«Si las reglas no están en Angular, ¿cómo sabe el formulario que el nombre tiene máximo 100, que la zona es de solo lectura y que no hay Eliminar?»'},
+{r:'FE',s:'«Porque le llegan como datos. Al abrir la pantalla pido /metadata. El servidor ya me responde recortado para este usuario: el límite de 100 viene en constraints, y que la zona no se edita viene en las operations del campo.»'},
+{r:'FE',s:'«Mi adaptador es genérico: no dice “clientes” ni “zona” en ninguna parte. Traduce cada campo a tres cosas para AUR: su definición, con el tipo field.STRING o field.INTEGER; su contexto, con el valor y si es de solo lectura; y su regla de validación, con las mismas restricciones que mandó el servidor.»'},
+{r:'FE',s:'«Con eso, aur-form ubica los campos. Como los metadatos no traen layout, sale un formulario simple. Para cada campo, el tema elige el componente según su tipo. Y cuando escribes 101 caracteres, validateField te avisa antes de guardar, con la regla que llegó del YAML.»'},
+{r:'AF',s:'«Por eso el lunes agregué label: Nombre y label: Zona en customers.yaml. Si no, la pantalla mostraría name y zone. Las etiquetas también son metadatos.»'},
+{r:'QA',s:'«¿Y si alguien se salta el navegador?»'},
+{r:'FE',s:'«Da igual: al guardar, el servidor valida otra vez y pasa por el authorizer. La validación del navegador es para la experiencia; la del servidor es la autoridad. Y las dos leen la misma regla.»'}],
+dx:['Un solo adaptador genérico para todos los destinos: cero reglas escritas en Angular.','Las restricciones y las operations llegan como datos y alimentan validateField y readOnly.','Las etiquetas vienen del label de customers.yaml, agregadas el lunes.'],
+di:['Sin layout en los metadatos, se acepta el formulario simple que arma AUR. Si otra pantalla lo necesita, el layout se programa para esa pantalla.','Los mensajes de error del servidor se muestran tal cual llegan.'],
+q:['Ninguna para este formulario.'],
+l:'El formulario no contiene reglas: <b>contiene un intérprete</b>. La regla viaja como dato desde el YAML, y el mismo código dibuja una pantalla distinta para cada rol.'},
+{t:'QA prueba por API y por pantalla',rk:['acc','pre'],w:'Martes 16:00',ch:'Postman + navegador',c:'Frontend',col:3,cs:'bad',x:'trip',
+in:['FE','la SPA y la API en integración'],out:['FE','el defecto VEN-230-1'],
+T:[{kind:'api',app:'Postman · colección VEN-230 (vendedor NORTE)',
+rows:[['POST','invoke GET cliente 4410 (SUR)','200','found: false'],['POST','invoke UPDATE zone NORTE→SUR','422','rechazo del núcleo'],['POST','invoke DELETE cliente 1032','422','rechazo del núcleo'],['POST','invoke CREATE zone SUR','422','fuera de su zona'],['POST','invoke CREATE zone NORTE','200','creado'],['GET','metadata (vendedor sin zona)','404','destino no disponible: falla cerrada']]},
+{kind:'app',app:'SPA · integración',title:'Cliente 1032 · Distribuidora Andina',bad:'El formulario de detalle muestra “Eliminar”. Al pulsarlo, el servidor responde 422.'}],
+L:[{r:'QA',s:'«El servidor cumple los cuatro criterios. Pero la pantalla miente: el formulario de detalle ofrece Eliminar.»'}],
+dx:['Se prueba con los usuarios reales del IdP de pruebas, no con tokens a mano.','El vendedor sin zona recibe cero operaciones: la política falla cerrada.','El defecto devuelve la tarjeta a Construcción.'],
+di:['A mano se probó la zona NORTE; las demás las cubre la matriz automática.'],
+q:['El rechazo del DELETE es 422 (crud.php mapea todo rechazo a 422). ¿Debería ser 403? Se decide en la revisión.'],
+l:'Porque la política vive en el servidor, el error del front es <b>molesto, no peligroso</b>.'},
+{t:'El arreglo y la matriz por rol',cd:['Frontend','Pruebas'],rk:['pre'],w:'Martes 17:30',ch:'Azure Pipelines',c:'Frontend',col:3,cs:'ok',
+in:['QA','el defecto VEN-230-1'],out:['BE','los PR en verde para revisión cruzada'],
+T:[{kind:'editor',app:'VS Code',file:'src/app/arp/arp-detail.component.ts',branch:'fix/VEN-230-1',lang:'TypeScript',start:18,
+code:`-  readonly actions = [{ id: 'save', label: 'Guardar', enabled: true },
+-                      { id: 'delete', label: 'Eliminar', enabled: true }];
++  // Las acciones salen de los metadatos, del mismo lugar que en la grilla.
++  readonly actions = computed(() => this.form()?.definition.actions ?? []);`},
+{kind:'editor',app:'VS Code',file:'e2e/roles/customers.roles.spec.ts',branch:'fix/VEN-230-1',lang:'TypeScript',start:1,
+code:`+// Matriz por rol: cada fila se prueba por API, sin depender de la pantalla.
++const matrix = [
++  { rol: 'vendedor',   token: VENDEDOR_NORTE, op: 'GET',    key: 4410, espera: 'no-encontrado' },
++  { rol: 'vendedor',   token: VENDEDOR_NORTE, op: 'DELETE', key: 1032, espera: 422 },
++  { rol: 'vendedor',   token: VENDEDOR_NORTE, op: 'UPDATE', key: 1032, espera: 422, cambia: { zone: 'SUR' } },
++  { rol: 'supervisor', token: SUPERVISOR,     op: 'DELETE', key: 1099, espera: 200 },
++];
++for (const c of matrix) {
++  test(\`API · \${c.rol} · \${c.op} \${c.key}\`, async ({ request }) => {
++    const r = await request.post('/demo/crud/invoke', { headers: auth(c.token),
++      data: { target: 'demo.customers', operation: c.op, inputs: await inputsFor(c) } });
++    expect(await outcome(r)).toBe(c.espera);
++  });
++}
++
++// Y la pantalla no debe ofrecer lo que el servidor niega (el defecto VEN-230-1).
++test('Pantalla · vendedor · el detalle no ofrece Eliminar', async ({ page }) => {
++  await loginAs(page, VENDEDOR_NORTE);
++  await page.goto('/clientes/1032');
++  await expect(page.getByRole('button', { name: 'Eliminar' })).toHaveCount(0);
++});`},
+{kind:'term',app:'Azure Pipelines · run #1842',title:'feature/VEN-230-zona',
+code:`✓ lint y build (backend + SPA)                 1m 12s
+✓ catálogo contra BD de integración            0m 18s
+✓ matriz por rol · API (12 casos)              2m 40s
+✓ matriz por rol · pantalla (8 casos)          3m 55s
+✓ regresión CRUD genérica                      1m 31s
+──────────────────────────────────────────────
+Total 9m 36s   (antes de VEN-230: 3m 05s)`}],
+L:[{r:'FE',s:'«El detalle tenía las acciones escritas a mano: Guardar y Eliminar. Era la única lista que no salía de los metadatos. Ahora grilla y detalle las toman del mismo lugar.»'},
+{r:'QA',s:'«Y la prueba que lo habría atrapado ya existe: una fila por rol y operación contra la API, más una de pantalla que exige que Eliminar no aparezca para el vendedor.»'},
+{r:'QA',s:'«La matriz por rol triplicó el tiempo del pipeline.»'}],
+dx:['Grilla y detalle toman las acciones de los metadatos: ninguna lista escrita a mano.','La matriz por rol, por API y por pantalla, corre en cada PR: una regla de permisos que solo se prueba de noche llega rota a la mañana.'],
+di:['Se acepta que el pipeline pase de 3 a casi 10 minutos.'],
+q:['Ninguna: el costo de tiempo se aceptó.'],
+l:'Las pruebas de una regla de negocio son <b>por rol y por capa</b>, y tienen un costo que alguien tiene que aceptar.'},
+{t:'Revisión cruzada',rk:['acc','log'],w:'Miércoles 10:00',ch:'Azure Repos · PR #95 y #96',c:'Todas',col:4,cs:'neu',
+in:['FE','los PR en verde'],out:['OP','los PR aprobados y el runbook'],
+T:[{kind:'pr',app:'Azure Repos · PR #95',title:'VEN-230: zona por vendedor (BD + YAML + política)',meta:'feature/VEN-230-zona → main · 8 archivos · +86 −9 · Revisores: FE ✓, AF ✓',
+c:[['crud.php:36','FE','¿verifiedClaims() valida expiración y audiencia, no solo la firma?','Resuelto: sí, agregado en el commit 3.'],['crud-composition.php:78','AF','¿Por qué el supervisor no tiene filtro de zona?','Respuesta GC: es lo acordado; se revisará en enero.'],['crud-composition.php:68','FE','No queda registro de quién cambió qué.','Resuelto en el PR: el host registra cada escritura, aceptada o rechazada (quién, destino, operación, llave y resultado).'],['crud.php:165','QA','¿Un rechazo por permisos no debería ser 403 en vez de 422?','Decisión: se mantiene 422 y se documenta en el contrato de la API; distinguirlos obligaría a interpretar códigos internos del motor.']]}],
+L:[{r:'FE',s:'«Apruebo. La auditoría no la dejamos para otro PBI: son pocas líneas y era justo lo que la auditoría de noviembre había necesitado.»'},
+{r:'BE',s:'«En el front no hay ningún “if rol” escondido, ni lectura del token.»'}],
+dx:['Se aprueba con la auditoría de escrituras incluida.','422 se mantiene y se documenta en el contrato de la API.','Orden de despliegue: DDL → backend con YAML → frontend.'],
+di:['El revisor no levantó el sistema: confió en el pipeline.'],
+q:['Ninguna: los dos comentarios se resolvieron en el PR.'],
+l:'Un buen PR resuelve lo que puede ahí mismo y <b>decide</b> lo demás: nada queda flotando.'},
+{t:'Ventana de despliegue',rk:['dat','acc'],w:'Miércoles 19:00',ch:'runbook en la wiki',c:'Todas',col:5,cs:'ok',x:'sup',
+in:['BE','main con los dos cambios'],out:['VN','“listo para verificar”'],
+T:[{kind:'notes',app:'Wiki · runbook VEN-230',title:'Ventana del miércoles 19:00',
+m:[['⚠ 18:00','Aviso a ventas: sube policyRevision; quien tenga una lista abierta deberá recargarla.'],['☑ 19:02','DB · db/VEN-230-zone.sql en producción (559 filas, 9 SIN_ASIGNAR, llave foránea creada).'],['⚠ arranque','Un proceso recién reiniciado no tiene generación anterior: si load() falla, no arranca. Los YAML ya cargaron en integración contra el mismo esquema.'],['⚠ nota','No reiniciar el backend viejo después del DDL: con zone en la tabla y fuera de la proyección, CrudApiProfile quita DELETE a todos (CrudApiProfile.php:133).'],['☑ 19:10','OP · backend con YAML nuevo; el log muestra la generación N+1 publicada (no basta con que el proceso esté vivo).'],['☑ 19:14','OP · smoke: metadata vendedor sin DELETE, supervisor con DELETE.'],['☑ 19:20','OP · frontend publicado.'],['↩ rollback','Revertir app; la columna zone puede quedarse.']]}],
+L:[{r:'OP',s:'«La nota del DELETE salió de leer el código del perfil: si se reinicia la versión vieja después del DDL, los supervisores pierden Eliminar.»'}],
+dx:['DDL y backend en la misma ventana, sin reinicios intermedios.','Aviso previo por el cambio de policyRevision.','El rollback no revierte el DDL.'],
+di:['Se asume que nadie reinicia el backend viejo entre el paso 1 y el 2.'],
+q:['Ninguna: el aviso salió antes de la ventana.'],
+l:'Los detalles finos del motor (<code>CrudApiProfile.php:133</code>) se traducen en <b>pasos del runbook</b>.'},
+{t:'Cada rol lo comprueba',rk:['acc'],w:'Jueves 8:30',ch:'SPA en producción',c:'Negocio',col:6,cs:'ok',
+in:['OP','el aviso de producción'],out:['GC','la confirmación de los dos roles'],
+T:[{kind:'app',app:'SPA · producción',title:'Clientes · vendedor NORTE',
+rows:[['1032','Distribuidora Andina S.A.S.','NORTE'],['1047','Ferretería El Roble','NORTE'],['1101','Clínica Santa Ana','NORTE']],foot:'212 clientes · acciones: Editar · zona bloqueada al editar'}],
+L:[{r:'VN',s:'«Veo mis 212 clientes, sin Eliminar, y la zona bloqueada.»'},
+{r:'SU',s:'«Asigné los 9 SIN_ASIGNAR, devolví a SUR los 14 clientes de la auditoría desde la misma pantalla y eliminé un duplicado. Cada cambio quedó en el registro.»'},
+{r:'GC',s:'«Los cuatro criterios se cumplen.»',d:'Mueve VEN-230 a Done.'}],
+dx:['Se acepta con los 4 criterios verificados por personas de cada rol.','Los 14 clientes vuelven a SUR por la pantalla del supervisor, con registro.'],
+di:['Corregir el pasado no era parte del pedido, pero la herramienta nueva lo resolvió sin scripts contra la base.'],
+q:['Ninguna.'],
+l:'La aceptación la hacen las personas de cada rol, y la herramienta nueva corrige el pasado <b>sin tocar la base a mano</b>.'},
+{t:'Retro: lo que aprendimos',rk:['log'],w:'Jueves 9:00',ch:'tablero de retro',c:'Todas',col:7,cs:'ok',
+in:['GC','VEN-230 en Done'],out:['GC','una pregunta fija nueva en el refinamiento y un punto en la definición de terminado'],
+T:[{kind:'notes',app:'Retro · Sprint 48',title:'Qué aprendimos',
+m:[['Funcionó','La política en una sola función; el front sin reglas por rol y sin leer el token.'],['Mejorar','La identidad no estaba en el radar: fue la mitad del trabajo. Desde ahora es una pregunta fija del refinamiento.'],['Aprendizaje','Ningún criterio de VEN-230 era regla de datos: eran política de acceso. ARP dio el punto de extensión; la regla la escribimos nosotros.'],['DoD','Permisos probados por rol, en pantalla y por API.'],['Pendientes','Ninguno: cada duda de la semana terminó en una decisión con dueño.']]}],
+L:[{r:'AF',s:'«Ninguna duda de la semana quedó flotando: cada una terminó en una decisión con dueño, casi siempre el mismo día en que apareció.»'}],
+dx:['La identidad pasa a ser una pregunta fija del refinamiento.','La definición de terminado suma un punto.'],
+di:['Cambiar un YAML sigue exigiendo desplegar: es una decisión, no una duda.'],
+q:['Ninguna.'],
+l:'El ciclo es orgánico porque <b>lo aprendido cambia cómo empieza la próxima tarjeta</b>.'},
+{t:'La regla que ARP no ejecuta',cd:['Backend'],rk:['log'],w:'Jueves 10:00',ch:'chat del equipo comercial',c:'Negocio',col:1,cs:'neu',card:'VEN-235',
+in:['GC','un pedido nuevo'],out:['BE','VEN-235 clasificada como lógica de negocio, con un solo dueño'],
+T:[{kind:'item',app:'Azure Boards',title:'VEN-235 · NIT obligatorio para clientes empresa',
+f:[['Tipo','Product Backlog Item'],['Clasificación','Lógica de negocio · restricción entre campos'],['Dueño','validación del servidor (código propio)'],['¿ARP la ejecuta?','No']],
+d:'Si el cliente es empresa, el NIT es obligatorio. Si es persona natural, es opcional.',
+a:['Empresa sin NIT: el servidor la rechaza con un mensaje claro','Persona sin NIT: se guarda','El front no duplica la regla: muestra el error del servidor']},
+{kind:'editor',app:'VS Code',file:'demo/business-rules.php',branch:'feature/VEN-235-nit',lang:'PHP',start:1,
+code:`+<?php
++
++declare(strict_types=1);
++
++// Lógica de negocio que ARP no ejecuta: un solo lugar, una función por regla.
++// Cada regla recibe la operación, los valores enviados y la fila actual (vacía en CREATE).
++return [
++    'demo.customers' => [
++        'VEN-235 · NIT obligatorio para empresas' =>
++            static function (string $op, array $values, array $current): ?string {
++                $row = $values + $current;              // en UPDATE solo llegan los cambios
++                if (($row['type'] ?? null) !== 'EMPRESA') {
++                    return null;
++                }
++                return trim((string)($row['nit'] ?? '')) === ''
++                    ? 'El NIT es obligatorio para clientes empresa.' : null;
++            },
++    ],
++];`},
+{kind:'editor',app:'VS Code',file:'demo/crud.php',branch:'feature/VEN-235-nit',lang:'PHP',start:170,
+code:`+    // VEN-235: la lógica de negocio corre antes del motor, nunca dentro del authorizer
++    $violation = businessRuleViolation($request, $context);
++    if ($violation !== null) {
++        output(422, ['status' => 'rejected', 'issues' => [['code' => 'BUSINESS_RULE', 'message' => $violation]]]);
++        return;
++    }
+     crudResult($host->invoke(Projection::encode($request), $context));`}],
+L:[{r:'GC',s:'«Ya que estamos: si el cliente es empresa, el NIT tiene que ser obligatorio.»'},
+{r:'AF',s:'«Esa no se decide mirando un solo campo: depende de dos. Es lógica de negocio, una restricción entre campos, y el YAML de ARP no la puede expresar hoy.»'},
+{r:'BE',s:'«Y no la voy a esconder en el authorizer. El authorizer decide quién puede hacer qué, no qué valores son válidos. Si la meto ahí, la regla queda con un dueño equivocado.»'},
+{r:'FE',s:'«Tampoco en el front: el front no decide nada. Si la pongo también en Angular, tenemos dos copias esperando desincronizarse. Muestro el error que devuelva el servidor.»'},
+{r:'AF',s:'«Decisión: una validación del servidor, en un solo lugar, documentada como lógica de negocio. Y propongo la capacidad al contrato de ARP, por si algún día cabe en el YAML.»'},
+{r:'BE',s:'«Queda en business-rules.php, una función por regla, y crud.php la corre antes de invocar al motor. Ojo: customers no tiene type ni nit. Primero van las columnas, con su DDL y su YAML, por el ciclo corto. Y en un UPDATE parcial solo llegan los cambios, así que la regla mira también la fila actual.»'}],
+y:{k:'neu',h:'Clasificación',p:'¿Un solo valor de un campo?   no  → no es regla de datos\n¿Quién puede ver o tocar qué?  no  → no es política de acceso\n→ lógica de negocio: código propio, un solo dueño'},
+dx:['Validación en el servidor, en un solo lugar (business-rules.php), antes del motor.','Se acepta leer la fila actual en cada UPDATE, y se propone al contrato un punto de extensión para estas reglas.','Las columnas type y nit entran primero, por DDL + YAML.','El front muestra el error del servidor; no duplica la regla.','Se propone al contrato de ARP como capacidad futura.'],
+di:['Se acepta que el usuario vea el error al guardar, no mientras escribe.'],
+q:['Ninguna para VEN-235. Como tarea de arquitectura queda medir cuántas reglas como esta tiene el sistema: si son muchas, ARP cubre menos de lo que su nombre sugiere.'],
+l:'Clasificar también es decir que no: <b>una regla que no es de datos no se fuerza en el YAML, ni se esconde en el authorizer, ni se copia en el front</b>.'},
+{t:'Un mes después: la política cambia',cd:['Backend'],rk:['acc'],w:'Un mes después',ch:'VS Code · rama feature/VEN-247',c:'Backend',col:7,cs:'ok',card:'VEN-247',
+in:['GC','un cambio de política'],out:['VN','la misma pantalla, con la política nueva'],
+T:[{kind:'editor',app:'VS Code',file:'demo/crud-composition.php',branch:'feature/VEN-247',lang:'PHP',start:78,
+code:`-            'equalities' => $supervisor ? new stdClass() : (object)['zone' => $zone]
++            'equalities' => (object)['zone' => $zone]`},
+{kind:'editor',app:'VS Code',file:'demo/crud.php',branch:'feature/VEN-247',lang:'PHP',start:41,
+code:`-    $context = ['identity' => $claims['sub'], 'policyRevision' => 'zonas-2026-12',
++    $context = ['identity' => $claims['sub'], 'policyRevision' => 'zonas-2027-01',`}],
+L:[{r:'GC',s:'«Ahora cada supervisor tiene zona propia.»'},
+{r:'BE',s:'«Dos líneas en el servidor. No se toca el YAML ni el front.»'}],
+dx:['Los supervisores también reciben filtro por zona.','Se despliega con el mismo aviso de recargar las listas abiertas.'],
+di:['El token ya traía zona para los supervisores desde el primer lunes.'],
+q:['Ninguna.'],
+l:'Cuando la política vive en un solo lugar, cambiarla <b>no obliga a tocar las otras capas</b>.'}];
+const P={
+negocio:{R:R3,S:S3,card:'VEN-230',h:'Role play: un requisito de negocio de punta a punta',
+q:'Gerencia comercial descubre que un vendedor reasignó clientes de otra zona para cobrar comisión. El requisito (<b>«cada vendedor solo ve y edita su zona, no puede cambiarla y solo los supervisores eliminan»</b>) atraviesa base de datos, backend y frontend. Cada escena indica qué tipo de regla se trabaja: <b>regla de datos</b> (YAML), <b>política de acceso</b> (servidor), <b>lógica de negocio</b> (código propio) o <b>presentación</b> (solo refleja).',
+lab:'Capa: ',leg:'Una regla, un solo dueño: datos en YAML · acceso en el servidor · lógica en código propio · la pantalla solo refleja',sel:'BE',
+note:'<b>Real, tomado del código:</b> los archivos y las líneas que se muestran en los diffs: <code>crud-composition.php:64</code> (el authorizer), <code>crud.php:36</code> (la identidad fija <code>demo-local</code>), <code>crud.php:19-22</code> (el Bearer compartido), <code>crud-resources.php</code> y los YAML de <code>demo.customers</code>. También la regla de <code>CrudApiProfile.php:133</code> que quita DELETE, que el perfil CRUD solo escribe INTEGER, STRING y TEXT, y que todo rechazo responde 422. <b>Propuesto o supuesto:</b> el contenido de los diffs, <code>verifiedClaims()</code> (no existe), el adaptador Angular, las herramientas (Azure Boards, Teams, DBeaver, Postman, Azure Repos y Pipelines), las cifras y los nombres de tarjetas y PR.'},
+blog:{R:{},S:[],page:'blog',h:'Blog: homenaje a Rafael San José Tovar',q:'Un artículo de homenaje al autor de ARP: por qué tiene sentido su arquitectura y cómo se viviría una semana con ella, paso a paso.',note:'Homenaje escrito por un lector de su código, no por el autor. Las razones que se le atribuyen son una lectura del código y la documentación; los datos técnicos están verificados en los repositorios. Perfiles tomados de su GitHub público (rsanjoseo).',leg:'',lab:''},
+arquitectura:{R:R2,S:S2,h:'Role play: la arquitectura explicada en C4',
+q:'Llegas nuevo al equipo. El <b>Chief Software Architect</b> te explica el sistema de afuera hacia adentro: contexto, contenedores, la especificación YAML, el motor, las políticas, cómo se dibuja una pantalla, una petición en movimiento, y luego seguridad, despliegue, escalamiento, mantenibilidad, versiones de Angular y alcance real.',
+lab:'',leg:'Contexto → contenedores → YAML → motor → políticas → seguridad → escalamiento → mantenibilidad',sel:'CA',
+note:'Diagramas C4 basados en arp-php (nombres de clases y rutas reales) y angular-ui-runtime. arp-java tiene los mismos componentes de lectura (CatalogBuilder, CdsReadResolver, CdsReadPublication, ListGetHost), pero todavía no escribe datos. El despliegue es el de la demo: el productivo no está definido en las fuentes.'}};
+const RK={dat:'Regla de datos',acc:'Política de acceso',log:'Lógica de negocio',pre:'Presentación'};
+const K={per:['#083F75','#fff','Persona'],sis:['#1061B0','#fff','Sistema'],con:['#23A2D9','#fff','Contenedor'],spa:['#138D90','#fff','SPA'],cmp:['#85BBF0','#10233A','Componente'],ext:['#8C8496','#fff','Sistema externo'],bd:['#23A2D9','#fff','Base de datos']};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={blog:{cur:0,sel:''},negocio:{cur:0,sel:'BE'},arquitectura:{cur:0,sel:'CA'}};
+let play='negocio',view='obra';
+const cast=document.getElementById('cast'),rail=document.getElementById('rail'),obra=document.getElementById('obra'),porrol=document.getElementById('porrol');
+const tO=document.getElementById('t-obra'),tR=document.getElementById('t-rol');
+const cp=()=>P[play],cs=()=>st[play];
+function tsp(txt,x,y,cls,fill,lh){return String(txt).split('\n').map((t,i)=>`<text x="${x}" y="${y+i*lh}" class="${cls}" fill="${fill}" text-anchor="middle">${esc(t)}</text>`).join('')}
+function diagram(g){
+const H=g.h||440,nb={};g.n.forEach(n=>{n.h=n.h||88;nb[n.id]=n});
+let o=`<svg viewBox="0 0 960 ${H}" role="img" aria-label="${esc(g.a)}"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ahp"/></marker></defs>`;
+(g.b||[]).forEach(b=>{o+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="14" class="bnd"/><text x="${b.x+14}" y="${b.y+b.h-12}" class="bl">${esc(b.l)}</text>`});
+(g.e||[]).forEach(e=>{const a=nb[e.f],b=nb[e.t];let ax=a.x+a.w/2,ay=a.y+a.h/2,bx=b.x+b.w/2,by=b.y+b.h/2;const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1;
+if(e.o){const px=-dy/len*e.o,py=dx/len*e.o;ax+=px;ay+=py;bx+=px;by+=py}
+const f=(n)=>Math.min(Math.abs(dx)>.01?n.w/2/Math.abs(dx):1e9,Math.abs(dy)>.01?n.h/2/Math.abs(dy):1e9);
+const ta=f(a),tb=f(b),x1=ax+dx*ta,y1=ay+dy*ta,x2=bx-dx*tb-dx/len*2,y2=by-dy*tb-dy/len*2;
+o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="edge${e.d?' d':''}" marker-end="url(#ah)"/>`;
+if(e.l){const lines=e.l.split('\n').length;o+=tsp(e.l,(x1+x2)/2+(e.lx||0),(y1+y2)/2+(e.ly||0)-(lines-1)*7+4,'el','currentColor',15)}});
+g.n.forEach(n=>{const[bg,fg,kind]=K[n.k];const cx=n.x+n.w/2;
+o+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="${bg}"/>`;
+if(n.k==='bd')o+=`<ellipse cx="${cx}" cy="${n.y+10}" rx="${n.w/2-14}" ry="5" fill="none" stroke="${fg}" stroke-opacity=".5"/>`;
+const sub=n.s?n.s.split('\n').length:0,top=n.y+(n.h-(16+20+sub*16))/2+12;
+o+=tsp('['+(n.kl||kind)+']',cx,top,'nk',fg,16)+tsp(n.t,cx,top+20,'nt',fg,18)+(n.s?tsp(n.s,cx,top+38,'ns',fg,16):'')});
+return o+'</svg>'}
+function on(i){return new Set(cp().S[i].L.map(l=>l.r))}
+function drawCast(){
+const p=cp(),s=cs(),act=view==='obra'?on(s.cur):new Set([s.sel]);
+cast.innerHTML=Object.keys(p.R).map(k=>`<button class="actor${act.has(k)?' on':''}" data-r="${k}" aria-pressed="${act.has(k)}" title="${esc(p.R[k].d)}"><span class="av">${k}</span><span>${esc(p.R[k].n)}</span></button>`).join('');
+rail.innerHTML=p.S.map((x,i)=>`<button class="dot c-${x.c[0]}${i===s.cur&&view==='obra'?' cur':''}" data-i="${i}" aria-label="Escena ${i+1}: ${esc(x.t)}">${i+1}</button>`).join('')+`<span class="legend">${esc(p.leg)}</span>`;}
+function aside(s){
+if(!s.y&&!s.f)return `<aside class="sys neu"><div class="lesson" style="margin:0;padding:0;border:0"><b>Por qué importa.</b> ${s.l}</div></aside>`;
+if(s.y)return `<aside class="sys ${s.y.k}"><h3><span class="st"></span>Sistema: ${esc(s.y.h)}</h3><pre>${esc(s.y.p)}</pre><div class="lesson"><b>Por qué importa.</b> ${s.l}</div></aside>`;
+const adr=s.fk==='adr';
+return `<aside class="sys neu"><h3><span class="st"></span>${adr?'Decisión y su costo':'Dónde está en el código'}</h3><dl class="fl">${s.f.map(([a,b])=>`<div><dt>${adr?esc(a):`<code>${esc(a)}</code>`}</dt><dd>${adr?'A cambio de: ':''}${esc(b)}</dd></div>`).join('')}</dl><div class="lesson"><b>Por qué importa.</b> ${s.l}</div></aside>`}
+function codeLines(src,start){let n=start||1;return `<div class="code">${src.split('\n').map(l=>{const m=l[0],x=l.slice(1);const c=m==='+'?'add':m==='-'?'del':'';const num=m==='-'?'':n++;return `<div class="cl ${c}"><span class="n">${num}</span><span class="m">${m==='+'||m==='-'?m:''}</span><span class="t">${esc(x)||' '}</span></div>`}).join('')}</div>`}
+function win(w){
+const bar=`<div class="wbar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(w.app)}</b><span>${esc(w.title||w.file||'')}</span></div>`;let b='';
+if(w.kind==='editor'){const name=w.file.split('/').pop();b=`<div class="wtab"><span class="on">${esc(name)}</span><small>${esc(w.file)}</small></div>${codeLines(w.code,w.start)}<div class="wst"><span>⎇ ${esc(w.branch)}</span><span>${esc(w.lang)}</span><span>UTF-8 · LF</span><span>diff contra main</span></div>`}
+else if(w.kind==='sql'){b=codeLines(w.code,1)+`<div class="wscroll"><table class="grid"><thead><tr>${w.grid.h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${w.grid.r.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+else if(w.kind==='table'){b=`<div class="wi"><p class="wt">${esc(w.title)}</p></div><div class="wscroll"><table class="grid"><thead><tr>${w.h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${w.r.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+else if(w.kind==='form'){b=`<div class="wi"><p class="wt">${esc(w.title)}</p><div class="ff">${w.f.map(([l,v,s])=>`<div><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('')}</div><div class="fa">${w.actions.map(a=>`<span class="fbtn${a==='Eliminar'?' danger0':''}">${esc(a)}</span>`).join('')}</div><p class="do">${esc(w.note)}</p></div>`}
+else if(w.kind==='term'){b=`<pre class="termw">${esc(w.code)}</pre>`}
+else if(w.kind==='item'){b=`<div class="wi"><dl class="wf">${w.f.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p><b>Descripción.</b> ${esc(w.d)}</p><p><b>Criterios de aceptación</b></p><ul class="ac">${w.a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}
+else if(w.kind==='notes'){b=`<div class="wi"><p class="wt">${esc(w.title)}</p>${w.m.map(([k,v])=>`<div class="nr"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`}
+else if(w.kind==='api'){b=`<div class="wscroll"><table class="grid api"><tbody>${w.rows.map(([m,n,st,o])=>`<tr><td><span class="mt">${esc(m)}</span></td><td>${esc(n)}</td><td class="${st[0]==='2'?'s2':'s4'}">${esc(st)}</td><td>${esc(o)}</td></tr>`).join('')}</tbody></table></div>`}
+else if(w.kind==='pr'){b=`<div class="wi"><p class="wt">${esc(w.title)}</p><p class="do">${esc(w.meta)}</p>${w.c.map(([f,who,tx,rp])=>`<div class="cm"><div><code>${esc(f)}</code> · <b>${esc(R3[who]?R3[who].n:who)}</b></div><p>${esc(tx)}</p><p class="rp">↳ ${esc(rp)}</p></div>`).join('')}</div>`}
+else if(w.kind==='app'){b=w.rows?`<div class="wi"><p class="wt">${esc(w.title)}</p><div class="wscroll"><table class="grid"><thead><tr><th>ID</th><th>Nombre</th><th>Zona</th><th></th></tr></thead><tbody>${w.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}<td><span class="fbtn">Editar</span></td></tr>`).join('')}</tbody></table></div><p class="do">${esc(w.foot)}</p></div>`
+:`<div class="wi"><p class="wt">${esc(w.title)}</p><div class="fm"><span>Nombre<br><i>Distribuidora Andina S.A.S.</i></span><span>Zona<br><i>NORTE 🔒</i></span></div><div class="fa"><span class="fbtn">Guardar</span><span class="fbtn danger">Eliminar</span></div><p class="bugn">${esc(w.bad)}</p></div>`}
+return `<figure class="win">${bar}${b}</figure>`}
+function adrs(s){if(!s.A)return '';return `<div class="adr">${s.A.map((a,i)=>`<article><h4><span>${i+1}</span>${esc(a.d)}</h4><dl><dt>Por qué (lo no obvio)</dt><dd>${esc(a.why)}</dd><dt>Qué evita</dt><dd>${esc(a.avoid)}</dd><dt>Lo que cuesta</dt><dd>${esc(a.cost)}</dd><dt>Cómo se nota que alguien la rompió</dt><dd>${esc(a.broken)}</dd></dl></article>`).join('')}</div>`}
+function decisions(s){if(!s.dx)return '';const D=s.dl||['Decidió en voz alta','Decidió sin decirlo','Quedó abierto'];const col=(c,t,a)=>`<div class="${c}"><h4>${t}</h4><ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+return `<div class="dec">${col('ex',D[0],s.dx)}${col('im',D[1],s.di||[])}${col('op',D[2],s.q||[])}</div>`}
+function board(s,p){const lab={bad:'pipeline en rojo',ok:'en verde',neu:'en curso'}[s.cs];
+return `<div class="bwrap"><div class="board">${COLS.map((c,i)=>`<div class="colb${i<s.col?' past':''}${i===s.col?' now':''}"><h4>${c}</h4>${i===s.col?`<div class="card ${s.cs}"><b>${esc(s.card||p.card)}</b><small>${lab}</small></div>`:''}</div>`).join('')}</div></div>`}
+function hand(s,p){return `<div class="hand"><div><small>Recibe de ${esc(p.R[s.in[0]].n)}</small>${esc(s.in[1])}</div><div><small>Entrega a ${esc(p.R[s.out[0]].n)}</small>${esc(s.out[1])}</div></div>`}
+function drawScene(){
+const p=cp(),cur=cs().cur,s=p.S[cur];
+const tag=s.x==='trip'?'<span class="pill trip">Tropiezo</span>':s.x==='sup'?'<span class="pill sup">Supuesto</span>':'';
+obra.innerHTML=`<div class="meta">Escena ${cur+1} de ${p.S.length}${s.w?` · <b>${esc(s.w)}</b> · ${esc(s.ch)}`:''} <span class="pill">${esc(p.lab+s.c)}</span>${(s.rk||[]).map(k=>`<span class="pill rk rk-${k}">${RK[k]}</span>`).join('')}${(s.cd||[]).map(k=>`<span class="pill cd">Código · ${esc(k)}</span>`).join('')}${tag}</div><h2>${esc(s.t)}</h2>
+${s.col!==undefined?board(s,p):''}${s.g?`<div class="dgw">${diagram(s.g)}</div>`:''}${s.T?s.T.map(win).join(''):''}
+<div class="scene"><div>${s.L.map(l=>`<div class="line"><div class="mini" aria-hidden="true">${l.r}</div><div><div class="who">${esc(p.R[l.r].n)}</div><p class="say">${esc(l.s)}</p>${l.d?`<p class="do">Hace: ${l.d}</p>`:''}${l.lk?`<p><a href="#" class="golink" data-go="${l.lk[0]}">${esc(l.lk[1])}</a></p>`:''}${l.k?`<pre>${esc(l.k)}</pre>`:''}</div></div>`).join('')}${s.in?hand(s,p):''}</div>
+${aside(s)}</div>${decisions(s)}${adrs(s)}
+<div class="nav"><button class="btn" id="prev" ${cur===0?'disabled':''}>← Anterior</button><button class="btn pri" id="next" ${cur===p.S.length-1?'disabled':''}>Siguiente →</button></div>`;
+document.getElementById('prev').onclick=()=>go(cur-1);document.getElementById('next').onclick=()=>go(cur+1);}
+function drawRole(){
+const p=cp(),sel=cs().sel,rows=[];p.S.forEach((s,i)=>s.L.forEach(l=>{if(l.r===sel)rows.push({i,s,l})}));
+porrol.innerHTML=`<div class="rolehead"><div class="mini" aria-hidden="true">${sel}</div><div><h2 style="margin:0">${esc(p.R[sel].n)}</h2><p>${esc(p.R[sel].d)}</p></div></div><p class="do">Aparece en ${new Set(rows.map(r=>r.i)).size} de ${p.S.length} escenas. Elige otro rol en el elenco.</p>
+${rows.map(r=>`<div class="rl"><div><a href="#" data-go="${r.i}">Escena ${r.i+1}</a><div class="do">${r.s.w?esc(r.s.w)+' · ':''}${esc(r.s.t)}</div></div><div><p class="say">${esc(r.l.s)}</p>${r.l.d?`<p class="do">Hace: ${r.l.d}</p>`:''}${r.l.k?`<pre>${esc(r.l.k)}</pre>`:''}</div></div>`).join('')}`;}
+function render(){
+const p=cp();document.getElementById('ttl').textContent=p.h;document.getElementById('req').innerHTML=p.q;document.getElementById('note').innerHTML=p.note;
+document.querySelectorAll('.sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===play));
+const isB=!!p.page;['blog'].forEach(id=>{document.getElementById(id).hidden=p.page!==id});cast.hidden=isB;rail.hidden=isB;document.getElementById('tabs').hidden=isB;
+if(isB){obra.hidden=true;porrol.hidden=true;return}
+obra.hidden=view!=='obra';porrol.hidden=view!=='rol';tO.setAttribute('aria-selected',view==='obra');tR.setAttribute('aria-selected',view==='rol');drawCast();view==='obra'?drawScene():drawRole();}
+function go(i){cs().cur=Math.max(0,Math.min(cp().S.length-1,i));view='obra';render();}
+function setPlay(name){if(!P[name])name='negocio';play=name;view='obra';render();}
+document.querySelector('.sw').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;if(location.hash!=='#'+b.dataset.p)location.hash=b.dataset.p;else setPlay(b.dataset.p);});
+window.addEventListener('hashchange',()=>setPlay(location.hash.slice(1)));
+cast.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;cs().sel=b.dataset.r;view='rol';render();});
+rail.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)go(+b.dataset.i);});
+obra.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a){e.preventDefault();go(+a.dataset.go);window.scrollTo({top:0,behavior:'smooth'});}});
+porrol.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a){e.preventDefault();go(+a.dataset.go);window.scrollTo({top:0,behavior:'smooth'});}});
+tO.onclick=()=>{view='obra';render();};tR.onclick=()=>{view='rol';render();};
+document.addEventListener('keydown',e=>{if(cp().page||view!=='obra'||e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')go(cs().cur+1);if(e.key==='ArrowLeft')go(cs().cur-1);});
+setPlay(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
